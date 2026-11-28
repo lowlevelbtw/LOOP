@@ -19,6 +19,14 @@
   <img src="https://img.shields.io/badge/local%20tests-27%2F27-success?style=flat-square" alt="27 of 27 local unit tests passed">
 </p>
 
+<div align="center">
+
+> **“When you don't have money to invest, invest your time — until you have money to invest.”**
+>
+> — **𝐑𝐈𝐓𝐕𝐈𝐊**
+
+</div>
+
 ---
 
 ## What is LOOP?
@@ -200,4 +208,4 @@ Found a weak review, a missed regression, or a host-specific discovery issue? Op
 
 MIT. See [`LICENSE`](LICENSE).
 
-<p align="center"><sub>RITVIK</sub></p>
+<p align="center"><strong>𝐑𝐈𝐓𝐕𝐈𝐊</strong></p>
