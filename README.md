@@ -34,8 +34,7 @@ It reads the actual work, records what's already solid, finds problems it can su
 2. **Preserve** verified strengths before changing anything.
 3. **Challenge** claims and record findings with locations, evidence, and impact.
 4. **Fix** narrowly. Save an undo path first; ask before risky actions.
-5. **Verify** from the saved result. Try to break the fix. Run the relevant checks.
-6. **Repeat or stop.** The completion gate decides—not confidence or vibes.
+5. **Verify** from disk. Try to break the fix, run relevant checks, then repeat or stop at the completion gate.
 
 ## What it can review
 
@@ -80,7 +79,7 @@ python3 loop-audit/scripts/snapshot_helper.py --help
 sha256sum -c SHA256SUMS
 ```
 
-Local unit tests: **27 passed**. Host-specific behavior still needs to be confirmed in Claude Code, Gemini CLI, and Codex; the instructions above are not a claim of live compatibility.
+Local unit tests: **27 passed**. Host discovery and behavior still need testing on Claude Code, Gemini CLI, and Codex.
 
 ## Repo map
 
