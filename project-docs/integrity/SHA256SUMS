@@ -1,5 +1,5 @@
 4cf1b6e9f17bc17fd8a44a60e44c454549a3523e1322898379c00116ebeb6aa7  ./LICENSE
-b85d8a27ea0a93e38520a0657665e8dfec4585f7afcdb10a420afaaaa906c1fc  ./README.md
+9839e1a6af770d15e1c71edc885a7b5c2807c08a0bcdc1b6781c8fa2d07d3cde  ./README.md
 6b69e308d9b3fc0fc46635e6150dfed8aacfb2e318b55002e593017b90dd62ee  ./assets/loop-eye.png
 db7c5dec4b8c9f4a5558b17ce2a380167f88f1587b810e6d30ebab91958d6cfa  ./loop-audit/SKILL.md
 3a57f636f2d47dabe352e4bfe451042850008eca7764ebb7cdbce9ed727ca975  ./loop-audit/references/domain-checklists.md
@@ -9,11 +9,11 @@ b40019c6e502983d34aec116bfdc099fcfd35ceab4746c05aa2afcf2c0f24635  ./loop-audit/s
 bf99545898f505a37dd2653222d0b16858088c83e197a0efa7d1f41c55f5523c  ./loop-audit/scripts/validate_gate.py
 c91a9b4e4b828ef65035de71e7d217fa85a4f2c23868e7c7999334ba13e31fd1  ./loop-audit/templates/final-report.md
 29ecc816e4692f9f35def697cab2ae092dfa5eef89839715da100e19797fdde7  ./loop-audit/templates/state.md
-156ced9498748a719f388720d3a6aeee9596c441d878f95941d8220b954466bb  ./project-docs/CHANGELOG.md
+a6d15b46b297f4803cc592f26ac91c944b630955b348253a512f670fd078f284  ./project-docs/CHANGELOG.md
 5a380163f4e3d73f129afbeaec229d8465d203aa7c8ae374c432cff678fb70da  ./project-docs/LICENSE-DECISION.md
 0202e827c0d84c2f82e81c3c9b7e800129843f8dc0ee064c5b8e5bb3dabaf07a  ./project-docs/NOTICE
-8fa5b310450d5cc8fdc305a0be4f053c370db917fdd858425e69c4b308de4e5b  ./project-docs/README.md
+1d857de421b0c16c083dbe03784b4bf01ec86371f8fab13af5870b3b57048b3d  ./project-docs/README.md
 e666e1efbc0f8c0bbc9f0038fc414ec225e2760026ddf3454278d3b8ce11ce41  ./project-docs/tests/acceptance-scenarios.md
 47b79ab1dbbb0a86722ceb2e6388eb7b853cd748e8d96be0994be05a0c8384ce  ./project-docs/tests/invalid-completed-example.md
-71e7160cf075b34362d1c41f17a0f1508cf8b729d979f1f52ffa982b8aadefac  ./project-docs/tests/test-results.txt
+94036120f58d757e207e061c99d58ebe52e39df9bd55f3a12f29001e8778c2bd  ./project-docs/tests/test-results.txt
 e13cd238756cc90ce66fa47aaac2471c8f29fc9d7b96d762391f5e4c4dabc9d2  ./project-docs/tests/test_helpers.py

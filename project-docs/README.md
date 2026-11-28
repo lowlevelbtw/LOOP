@@ -27,7 +27,7 @@ The scripts are optional. If shell or Python execution is unavailable, follow th
 
 - Local unit-test transcript: [`tests/test-results.txt`](tests/test-results.txt).
 - Manual behavioral scenarios: [`tests/acceptance-scenarios.md`](tests/acceptance-scenarios.md).
-- Check the repository-root manifest with `sha256sum -c SHA256SUMS`.
+- From the repository root, verify project files with `sha256sum -c project-docs/integrity/SHA256SUMS`.
 - Live validation on Claude Code, Gemini CLI, and Codex CLI: **NOT RUN**. No live compatibility claim is made.
 
 ## License

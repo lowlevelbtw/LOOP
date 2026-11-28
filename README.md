@@ -76,7 +76,7 @@ The Python helpers use the standard library only (Python 3.8+). They are guardra
 python3 -m unittest project-docs/tests/test_helpers.py -v
 python3 loop-audit/scripts/validate_gate.py --help
 python3 loop-audit/scripts/snapshot_helper.py --help
-sha256sum -c SHA256SUMS
+sha256sum -c project-docs/integrity/SHA256SUMS
 ```
 
 Local unit tests: **27 passed**. Host discovery and behavior still need testing on Claude Code, Gemini CLI, and Codex.
@@ -87,7 +87,9 @@ Local unit tests: **27 passed**. Host discovery and behavior still need testing 
 LOOP/
 ├── assets/       logo
 ├── loop-audit/   install this skill
-└── project-docs/ maintainer notes and acceptance tests
+└── project-docs/
+    ├── integrity/ checksum manifest
+    └── tests/     maintainer tests
 ```
 
 ## License
