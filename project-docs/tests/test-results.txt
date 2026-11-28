@@ -1,0 +1,49 @@
+# LOOP v1.2.0 — local validation record
+
+- **Run date:** 2026-11-29 (Asia/Kolkata).
+- **Environment:** Python 3.13.5; Linux x86_64.
+- **Python minimum:** 3.8; Python 3.8 grammar check passed.
+- **Unit tests:** 27 passed, 0 failed.
+- **CLI help:** `validate_gate.py`, `snapshot_helper.py`, and both snapshot subcommands passed.
+- **Checksum manifest:** all 18 listed source files passed `sha256sum -c SHA256SUMS`.
+- **Host CLIs:** Claude Code, Gemini CLI, and Codex CLI were not installed. Live host validation is `NOT RUN` for all three.
+- **License:** MIT; see the repository-root `LICENSE`.
+
+## Unit test command
+
+```bash
+python3 -m unittest project-docs/tests/test_helpers.py -v
+```
+
+Observed result:
+
+```text
+Ran 27 tests in 0.826s
+
+OK
+```
+
+All 27 named test cases reported `ok`. The actual test suite is in `project-docs/tests/test_helpers.py`.
+
+## CLI help commands
+
+```bash
+python3 loop-audit/scripts/validate_gate.py --help
+python3 loop-audit/scripts/snapshot_helper.py --help
+python3 loop-audit/scripts/snapshot_helper.py backup --help
+python3 loop-audit/scripts/snapshot_helper.py restore --help
+```
+
+All four commands exited with code 0.
+
+## Invalid completion-gate fixture
+
+Command:
+
+```bash
+python3 loop-audit/scripts/validate_gate.py project-docs/tests/invalid-completed-example.md
+```
+
+Expected result: exit code 2 and rejection of the excluded/unreviewed material area, unrun material check, and unresolved High finding.
+
+No live host compatibility is claimed.
