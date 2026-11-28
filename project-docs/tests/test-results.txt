@@ -1,12 +1,12 @@
-# LOOP v1.2.0 — local validation record
+# LOOP v1.2.1 — local validation record
 
-- **Run date:** 2026-11-29 (Asia/Kolkata).
+- **Run date:** 2026-11-29.
 - **Environment:** Python 3.13.5; Linux x86_64.
-- **Python minimum:** 3.8; Python 3.8 grammar check passed.
-- **Unit tests:** 27 passed, 0 failed.
-- **CLI help:** `validate_gate.py`, `snapshot_helper.py`, and both snapshot subcommands passed.
-- **Checksum manifest:** 19 project files are listed in `project-docs/integrity/SHA256SUMS`; verify from the repository root with `sha256sum -c project-docs/integrity/SHA256SUMS`.
-- **Host CLIs:** Claude Code, Gemini CLI, and Codex CLI were not installed. Live host validation is `NOT RUN` for all three.
+- **Unit tests:** 27 passed, 0 failed (0.818s).
+- **CLI help:** `validate_gate.py`, `snapshot_helper.py`, and both snapshot subcommands passed (exit 0).
+- **SHA256 manifest:** 19 project files verified with `sha256sum -c project-docs/integrity/SHA256SUMS`.
+- **Image:** `assets/loop-eye.png`, PNG, 900 × 416, 1-bit grayscale.
+- **Host validation:** runtime behavior in Claude Code, Gemini CLI, and Codex CLI remains unverified.
 - **License:** MIT; see the repository-root `LICENSE`.
 
 ## Unit test command
@@ -18,12 +18,10 @@ python3 -m unittest project-docs/tests/test_helpers.py -v
 Observed result:
 
 ```text
-Ran 27 tests in 0.826s
+Ran 27 tests in 0.818s
 
 OK
 ```
-
-All 27 named test cases reported `ok`. The actual test suite is in `project-docs/tests/test_helpers.py`.
 
 ## CLI help commands
 
@@ -34,16 +32,14 @@ python3 loop-audit/scripts/snapshot_helper.py backup --help
 python3 loop-audit/scripts/snapshot_helper.py restore --help
 ```
 
-All four commands exited with code 0.
+All four exited with code 0.
 
-## Invalid completion-gate fixture
-
-Command:
+## Checksum verification
 
 ```bash
-python3 loop-audit/scripts/validate_gate.py project-docs/tests/invalid-completed-example.md
+sha256sum -c project-docs/integrity/SHA256SUMS
 ```
 
-Expected result: exit code 2 and rejection of the excluded/unreviewed material area, unrun material check, and unresolved High finding.
+All 19 listed files reported `OK`.
 
 No live host compatibility is claimed.

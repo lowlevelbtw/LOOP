@@ -1,16 +1,18 @@
 # Changelog
 
+## v1.2.1 — README and identity refresh
+
+- Restored the full project README: review workflow, domain coverage, worked example, completion gate, safety, installation, compatibility, helper scripts, roadmap, provenance, and contributions.
+- Replaced the cropped hero with a newly generated 900 × 416 monochrome ASCII-eye image.
+- Applied the uploaded writing skill's layout: direct headings, short paragraphs, numbered steps, and scannable tables.
+- Kept the SHA256 manifest under `project-docs/integrity/`.
+
 ## v1.2.0 — Preview release
 
-- Tightened `SKILL.md` and moved detailed schemas, status values, and review rules to their canonical reference files.
+- Tightened the skill instructions and moved detailed schemas, status values, and review rules to their reference files.
 - Standardized finding IDs (`LOOP-001`), strength IDs (`STR-001`), and machine-readable finding statuses.
-- Shortened the report and session templates and aligned their fields with the review framework and validator.
-- Reformatted both Python helpers and the unit tests; retained gate allowlists, path containment, symlink checks, checksums, and concurrent-edit protection.
-- Rewrote the root and maintainer READMEs, reduced host invocation guidance to three host-specific lines, and clarified that Claude Code reserves `/loop`.
-- Selected the MIT License for the preview release.
+- Aligned the report and session templates with the review framework and validator.
+- Added optional Python standard-library helpers and regression tests for the completion gate and safe snapshots.
+- Selected the MIT License.
 
-## Repository housekeeping
-
-- Moved the SHA256 manifest to `project-docs/integrity/SHA256SUMS` to keep the repository root focused on project entry points.
-
-Local test results and environment details are recorded in `project-docs/tests/test-results.txt`. Live validation on Claude Code, Gemini CLI, and Codex CLI remains `NOT RUN`.
+Live validation on Claude Code, Gemini CLI, and Codex CLI remains unverified.
