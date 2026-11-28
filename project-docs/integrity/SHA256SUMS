@@ -9,11 +9,11 @@ b40019c6e502983d34aec116bfdc099fcfd35ceab4746c05aa2afcf2c0f24635  ./loop-audit/s
 bf99545898f505a37dd2653222d0b16858088c83e197a0efa7d1f41c55f5523c  ./loop-audit/scripts/validate_gate.py
 c91a9b4e4b828ef65035de71e7d217fa85a4f2c23868e7c7999334ba13e31fd1  ./loop-audit/templates/final-report.md
 29ecc816e4692f9f35def697cab2ae092dfa5eef89839715da100e19797fdde7  ./loop-audit/templates/state.md
-a6d15b46b297f4803cc592f26ac91c944b630955b348253a512f670fd078f284  ./project-docs/CHANGELOG.md
+79e55bed77bffbf8ae609142a81917ab3fab0b8a0617a60cfe9c4be257b5463d  ./project-docs/CHANGELOG.md
 5a380163f4e3d73f129afbeaec229d8465d203aa7c8ae374c432cff678fb70da  ./project-docs/LICENSE-DECISION.md
 0202e827c0d84c2f82e81c3c9b7e800129843f8dc0ee064c5b8e5bb3dabaf07a  ./project-docs/NOTICE
 1d857de421b0c16c083dbe03784b4bf01ec86371f8fab13af5870b3b57048b3d  ./project-docs/README.md
 e666e1efbc0f8c0bbc9f0038fc414ec225e2760026ddf3454278d3b8ce11ce41  ./project-docs/tests/acceptance-scenarios.md
 47b79ab1dbbb0a86722ceb2e6388eb7b853cd748e8d96be0994be05a0c8384ce  ./project-docs/tests/invalid-completed-example.md
-94036120f58d757e207e061c99d58ebe52e39df9bd55f3a12f29001e8778c2bd  ./project-docs/tests/test-results.txt
+0beebd54beebe5781528c17e4b5cb539f97ad794f6d8e076255fec6e10ed4cfb  ./project-docs/tests/test-results.txt
 e13cd238756cc90ce66fa47aaac2471c8f29fc9d7b96d762391f5e4c4dabc9d2  ./project-docs/tests/test_helpers.py

@@ -5,7 +5,7 @@
 - **Python minimum:** 3.8; Python 3.8 grammar check passed.
 - **Unit tests:** 27 passed, 0 failed.
 - **CLI help:** `validate_gate.py`, `snapshot_helper.py`, and both snapshot subcommands passed.
-- **Checksum manifest:** all 19 listed project files passed `sha256sum -c project-docs/integrity/SHA256SUMS`.
+- **Checksum manifest:** 19 project files are listed in `project-docs/integrity/SHA256SUMS`; verify from the repository root with `sha256sum -c project-docs/integrity/SHA256SUMS`.
 - **Host CLIs:** Claude Code, Gemini CLI, and Codex CLI were not installed. Live host validation is `NOT RUN` for all three.
 - **License:** MIT; see the repository-root `LICENSE`.
 
