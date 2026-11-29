@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Agent%20Skills-open%20format-6c63ff?style=flat-square" alt="Agent Skills format">
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License">
   <img src="https://img.shields.io/badge/Python%20helpers-3.8%2B-3776AB?style=flat-square" alt="Python 3.8 or later">
-  <img src="https://img.shields.io/badge/engine%20tests-32%2F32-success?style=flat-square" alt="27 of 27 local unit tests passed">
+  <img src="https://img.shields.io/badge/engine%20tests-32%2F32-success?style=flat-square" alt="32 of 32 local execution engine tests passed">
 </p>
 
 <div align="center">
@@ -101,6 +101,7 @@ Until the evidence exists, the result stays `INCOMPLETE`. LOOP does not turn a m
 | `COMPLETED` | All material areas were reviewed and accessible; material checks passed; no unresolved Critical or High findings remain. |
 | `INCOMPLETE` | Work or evidence is still missing. |
 | `BLOCKED` | Permission, access, safety, or an external dependency prevents safe progress. |
+| `CANCELLED` | The user or authorised controller stopped the execution. |
 
 A task or material fix is verified only after LOOP re-reads the persisted result and records concrete, hash-bound evidence and (for material fixes) a falsification check. Unresolved Medium findings need your explicit acceptance. An agent cannot accept them for you.
 
@@ -134,7 +135,7 @@ These are host-specific entry points. The commands are documented; host behavior
 
 ## Works alongside your other skills
 
-LOOP does not replace your coding, research, writing, or design skills. Install them side by side. Let a specialist create the work; call LOOP afterwards to challenge the result and verify any changes.
+LOOP can orchestrate work through host tools and genuine specialist agents when they are available. Specialist skills can be used as task executors; LOOP remains responsible for the task graph, integration, evidence, recovery, and quality gate.
 
 The installable unit is self-contained: one `SKILL.md`, its references/templates, and standard-library Python runtime helpers. The local execution controller stores authoritative state in the target workspace at `.loop/state.json`.
 
