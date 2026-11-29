@@ -340,6 +340,33 @@ class EngineCase(unittest.TestCase):
         self.assertEqual(state["continuation"], "STAGNATED")
         self.assertEqual(state["no_progress_cycles"], 3)
 
+    def test_changed_global_objective_evidence_prevents_completed_status(self):
+        self.plan()
+        self.run_write()
+        self.verify_write()
+        engine.complete_task(self.root, "write")
+        objective_proof = self.root / "objective-proof.txt"
+        objective_proof.write_text("global objective evidence", encoding="utf-8")
+        engine.record_check(self.root, "objective", "OBJ-A1", "PASSED", "Re-read the final deliverable", "objective-proof.txt")
+        self.assertEqual(engine.status(self.root)["status"], "COMPLETED")
+        objective_proof.write_text("changed after verification", encoding="utf-8")
+        self.assertEqual(engine.status(self.root)["status"], "INCOMPLETE")
+
+    def test_resume_invalidates_changed_global_objective_evidence(self):
+        self.plan()
+        self.run_write()
+        self.verify_write()
+        engine.complete_task(self.root, "write")
+        objective_proof = self.root / "objective-proof.txt"
+        objective_proof.write_text("global objective evidence", encoding="utf-8")
+        engine.record_check(self.root, "objective", "OBJ-A1", "PASSED", "Re-read the final deliverable", "objective-proof.txt")
+        objective_proof.write_text("changed after verification", encoding="utf-8")
+        engine.resume(self.root)
+        criterion = engine.load_state(self.root)["acceptance_criteria"][0]
+        self.assertEqual(criterion["status"], "INCONCLUSIVE")
+        self.assertIsNone(criterion["evidence"])
+        self.assertEqual(engine.status(self.root)["status"], "INCOMPLETE")
+
     def test_end_to_end_cli_invocation_completes_only_with_evidence(self):
         plan = self.root / "cli-plan.json"
         plan.write_text(json.dumps({"tasks": [{"id": "cli", "objective": "Write a result", "depends_on": [], "acceptance": ["result contains ok"]}]}), encoding="utf-8")
