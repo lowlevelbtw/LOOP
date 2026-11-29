@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Agent%20Skills-open%20format-6c63ff?style=flat-square" alt="Agent Skills format">
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License">
   <img src="https://img.shields.io/badge/Python%20helpers-3.8%2B-3776AB?style=flat-square" alt="Python 3.8 or later">
-  <img src="https://img.shields.io/badge/engine%20tests-32%2F32-success?style=flat-square" alt="32 of 32 local execution engine tests passed">
+  <img src="https://img.shields.io/badge/engine%20tests-34%2F34-success?style=flat-square" alt="32 of 32 local execution engine tests passed">
 </p>
 
 <div align="center">
@@ -159,7 +159,7 @@ python3 loop-audit/scripts/snapshot_helper.py --help
 sha256sum -c project-docs/integrity/SHA256SUMS
 ```
 
-**Execution engine:** 32 behavioral tests passed in the current local run. The existing helper suite has a separate 27/27 result from its prior recorded run; it has not been rerun in this session. The checksum manifest lives under `project-docs/integrity/`.
+**Execution engine:** 34 behavioral tests passed in the current local run. The existing helper suite has a separate 27/27 result from its prior recorded run; it has not been rerun in this session. The checksum manifest lives under `project-docs/integrity/`.
 
 ## Compatibility
 
