@@ -70,3 +70,6 @@ Record each result as `PASSED`, `FAILED`, `NOT RUN`, or `INCONCLUSIVE`, with the
 62. **State locking:** fail closed when another controller or an uninspected stale lock owns the state file.
 63. **Stagnation and cycle cap:** stop unproductive iterations and never treat the cap as a successful result.
 64. **End-to-end invocation:** use the actual `engine.py` CLI path to initialise, plan, execute, verify persisted output, complete the task, pass global criteria, and report `COMPLETED` only after all evidence checks pass.
+
+65. **Global criterion evidence integrity:** after a global objective criterion passes, edit or delete its evidence file; the status command must no longer report `COMPLETED`.
+66. **Global criterion resume integrity:** resume after global objective evidence has changed or disappeared; invalidate the criterion to `INCONCLUSIVE` and keep the objective `INCOMPLETE`.
