@@ -4,8 +4,8 @@
 
 - **Run date:** 2026-11-30 UTC.
 - **Environment:** Python 3.13.5; Linux x86_64.
-- **Behavioral tests:** 32 passed, 0 failed.
-- **Command:** `python -m unittest discover -s project-docs/tests -p 'test_engine.py' -v` (run against the local implementation workspace).
+- **Behavioral tests:** 34 passed, 0 failed.
+- **Command:** `python -m unittest discover -s project-docs/tests -p 'test_engine.py' -q` (run against the local implementation workspace).
 - **Python compilation:** `engine.py` and `test_engine.py` compiled successfully with `py_compile`.
 - **CLI:** `engine.py --help` and `engine.py run --help` exited 0.
 - **End-to-end:** the test invoked the actual `engine.py` CLI to plan, run a real local Python task, inspect the persisted output, record file-hash evidence, complete the task, pass the global objective criterion, and read terminal status `COMPLETED`.
