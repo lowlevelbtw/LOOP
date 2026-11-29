@@ -540,6 +540,15 @@ def mark_work(root, task_id, summary, output_path):
     return mutate(root, change)
 
 
+def evidence_matches(root, evidence):
+    """Return whether a persisted evidence file still matches its recorded hash."""
+    try:
+        path = safe_relative(root, evidence.get("path", ""), must_exist=True)
+        return bool(evidence.get("sha256")) and digest_file(path) == evidence["sha256"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def record_check(root, task_id, criterion_id, status, evidence_text, evidence_path=None):
     if status not in {"PASSED", "FAILED", "NOT RUN", "INCONCLUSIVE"}:
         raise ValueError("invalid evidence status")
@@ -710,6 +719,10 @@ def resume(root):
                     valid_logs = False
                 if not valid_logs:
                     task["status"] = "AWAITING_VERIFICATION"
+        for criterion in state["acceptance_criteria"]:
+            if criterion["status"] == "PASSED" and not evidence_matches(root, criterion.get("evidence") or {}):
+                criterion["status"] = "INCONCLUSIVE"
+                criterion["evidence"] = None
         for blocker in state["blockers"]:
             proof = blocker.get("resolution") or {}
             if blocker.get("status") == "RESOLVED":
@@ -883,8 +896,12 @@ def resolve_blocker(root, blocker_id, resolution, evidence_path):
 def status(root):
     state = load_state(root)
     tasks = state["tasks"]
-    all_criteria = (all(c["status"] == "PASSED" for t in tasks.values() for c in t["acceptance"])
-                    and all(c["status"] == "PASSED" for c in state["acceptance_criteria"]))
+    all_criteria = (
+        all(c["status"] == "PASSED" and evidence_matches(root, c.get("evidence") or {})
+            for t in tasks.values() for c in t["acceptance"])
+        and all(c["status"] == "PASSED" and evidence_matches(root, c.get("evidence") or {})
+                for c in state["acceptance_criteria"])
+    )
     all_done = bool(tasks) and all(t["status"] == "COMPLETED" for t in tasks.values())
     no_open_defects = all(x["status"] == "RESOLVED_VERIFIED" for x in state["defects"])
     terminal = "COMPLETED" if all_done and all_criteria and no_open_defects and not state["baseline_errors"] else "INCOMPLETE"
