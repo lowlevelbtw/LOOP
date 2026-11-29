@@ -11,7 +11,7 @@ GATE_BLOCK = re.compile(r"```loop-gate\s*\n(.*?)\n```", re.DOTALL)
 FINDING_ID = re.compile(r"^LOOP-\d{3,}$")
 STRENGTH_ID = re.compile(r"^STR-\d{3,}$")
 
-REPORT_STATUSES = {"COMPLETED", "INCOMPLETE", "BLOCKED"}
+REPORT_STATUSES = {"COMPLETED", "INCOMPLETE", "BLOCKED", "CANCELLED"}
 CHECK_STATUSES = {"PASSED", "FAILED", "NOT RUN", "INCONCLUSIVE"}
 FINDING_STATUSES = {
     "OPEN",
