@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Agent%20Skills-open%20format-6c63ff?style=flat-square" alt="Agent Skills format">
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License">
   <img src="https://img.shields.io/badge/Python%20helpers-3.8%2B-3776AB?style=flat-square" alt="Python 3.8 or later">
-  <img src="https://img.shields.io/badge/engine%20tests-34%2F34-success?style=flat-square" alt="32 of 32 local execution engine tests passed">
+  <img src="https://img.shields.io/badge/engine%20tests-34%2F34-success?style=flat-square" alt="34 of 34 local execution engine tests passed">
 </p>
 
 <div align="center">
@@ -94,16 +94,16 @@ A creator says: “The analysis is complete and all tests passed.”
 
 Until the evidence exists, the result stays `INCOMPLETE`. LOOP does not turn a missing check into a pass.
 
-## When is a review complete?
+## Execution terminal states
 
-| Result | Meaning |
+| Status | Meaning |
 |---|---|
-| `COMPLETED` | All material areas were reviewed and accessible; material checks passed; no unresolved Critical or High findings remain. |
-| `INCOMPLETE` | Work or evidence is still missing. |
-| `BLOCKED` | Permission, access, safety, or an external dependency prevents safe progress. |
+| `COMPLETED` | Every registered task and global objective criterion has hash-valid persisted evidence; all tasks are completed; no unresolved recorded defect or blocker remains; baseline inventory has no errors. |
+| `INCOMPLETE` | Material work or evidence is missing, failed, inconclusive, not run, or not yet integrated. |
+| `BLOCKED` | An open permission, access, safety, or external-dependency blocker prevents safe progress. |
 | `CANCELLED` | The user or authorised controller stopped the execution. |
 
-A task or material fix is verified only after LOOP re-reads the persisted result and records concrete, hash-bound evidence and (for material fixes) a falsification check. Unresolved Medium findings need your explicit acceptance. An agent cannot accept them for you.
+A stored hash proves that the evidence file has not changed since it was recorded; it does not prove the evidence is semantically correct. LOOP still re-reads the saved artifact, applies the relevant domain checklist, challenges claims, and runs falsification/regression checks. Unresolved Medium findings require explicit user acceptance under the review framework; the execution controller currently takes the stricter route and does not complete while any recorded defect remains open.
 
 ## Safety is not optional
 
@@ -153,6 +153,7 @@ Run local checks from the repository root:
 
 ```bash
 python3 -m unittest project-docs/tests/test_helpers.py -v
+python3 -m unittest discover -s project-docs/tests -p 'test_engine.py' -v
 python3 loop-audit/scripts/engine.py --help
 python3 loop-audit/scripts/validate_gate.py --help
 python3 loop-audit/scripts/snapshot_helper.py --help
