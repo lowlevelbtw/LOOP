@@ -45,3 +45,28 @@ Record each result as `PASSED`, `FAILED`, `NOT RUN`, or `INCONCLUSIVE`, with the
 41. **Finding IDs:** accept `LOOP-001`; reject missing, malformed, or duplicate finding IDs.
 42. **Strength IDs:** accept `STR-001`; reject malformed or duplicate strength IDs.
 43. **Finding statuses:** accept only `OPEN`, `FIXED_UNVERIFIED`, `VERIFIED`, `ACCEPTED_BY_USER`, and `NOT_APPLICABLE`.
+
+
+## Execution engine behavioral acceptance
+
+44. **Locate baseline:** initialise a fresh workspace, capture existing file hashes, and refuse to overwrite an existing state file.
+45. **Dependency graph:** persist stable task IDs, owners, acceptance criteria, and a valid topological order.
+46. **Invalid graph:** reject missing dependencies, duplicate edges, self-dependencies, cycles, invalid IDs, and duplicate task IDs.
+47. **Task transitions:** reject completion before execution/work output and all acceptance checks are verified.
+48. **Real execution:** execute an argv array with `shell=False`; persist the actual exit code, duration, stdout/stderr paths, and hashes.
+49. **Approval boundary:** reject execution without both the explicit execution flag and a recorded approval scoped to the exact task and matching reference.
+50. **Idempotency:** reject reuse of an execution key and reject blind re-execution of a successful task.
+51. **Retry discipline:** retry only a process that actually exited `FAILED`, with unchanged argv, a fresh idempotency key, and explicit safe-retry confirmation.
+52. **Timeout uncertainty:** stop a timed-out process and mark it `RUN_UNCERTAIN`; refuse automatic replay until side effects are reconciled.
+53. **Output limits:** retain only the bounded output tail while draining child pipes; do not buffer unlimited logs or write unbounded output to disk.
+54. **Hash-bound acceptance:** reject `PASSED` without an existing workspace evidence file and reject completion after that evidence changes.
+55. **Resume:** re-read the live workspace, compare it with the baseline, invalidate stale evidence, and preserve concurrent user edits.
+56. **Interrupted run:** reconcile stale `RUNNING` tasks and their execution receipts to `RUN_UNCERTAIN`; never infer that the task did nothing.
+57. **Agent handoff:** record delegation only with a real host invocation reference and persisted result file; treat the received result as `UNVERIFIED`.
+58. **Repair cycle:** seed an incorrect output, record a failed criterion, diagnose the defect, make a focused repair, re-read it, run a regression check, and verify the saved result.
+59. **Defect evidence:** reject verified defect resolution without persisted evidence; reopen a resolution if its evidence changes.
+60. **Blocker lifecycle:** persist a blocker, refuse completion, resolve it only with a persisted proof file, and reopen it when the proof changes.
+61. **Safe cancellation:** cancel pending work without losing completed tasks; interrupt a running process in its owning terminal and reconcile after restart.
+62. **State locking:** fail closed when another controller or an uninspected stale lock owns the state file.
+63. **Stagnation and cycle cap:** stop unproductive iterations and never treat the cap as a successful result.
+64. **End-to-end invocation:** use the actual `engine.py` CLI path to initialise, plan, execute, verify persisted output, complete the task, pass global criteria, and report `COMPLETED` only after all evidence checks pass.
