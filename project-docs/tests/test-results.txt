@@ -2,14 +2,14 @@
 
 ## Current execution-engine run
 
-- **Run date:** 2026-11-30 UTC.
+- **Run date:** 2026-11-29 UTC.
 - **Environment:** Python 3.13.5; Linux x86_64.
 - **Behavioral tests:** 34 passed, 0 failed.
 - **Command:** `python -m unittest discover -s project-docs/tests -p 'test_engine.py' -q` (run against the local implementation workspace).
 - **Python compilation:** `engine.py` and `test_engine.py` compiled successfully with `py_compile`.
 - **CLI:** `engine.py --help` and `engine.py run --help` exited 0.
 - **End-to-end:** the test invoked the actual `engine.py` CLI to plan, run a real local Python task, inspect the persisted output, record file-hash evidence, complete the task, pass the global objective criterion, and read terminal status `COMPLETED`.
-- **Failure/recovery:** tests exercised seeded-defect repair, stale evidence, resume after interrupted execution, uncertain timeouts, concurrent edits, output caps, cancellation, blockers, approval enforcement, idempotency, cycle limits, and lock refusal.
+- **Failure/recovery:** tests exercised seeded-defect repair, stale evidence, resume after interrupted execution, uncertain timeouts, concurrent edits, output caps, cancellation, blockers, approval enforcement, idempotency, cycle limits, and lock refusal, plus changed global objective evidence invalidation.
 
 ## Legacy helper validation
 
