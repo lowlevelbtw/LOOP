@@ -1,45 +1,25 @@
-# LOOP v1.2.1 — local validation record
+# LOOP — execution engine validation record
 
-- **Run date:** 2026-11-29.
+## Current execution-engine run
+
+- **Run date:** 2026-11-30 UTC.
 - **Environment:** Python 3.13.5; Linux x86_64.
-- **Unit tests:** 27 passed, 0 failed (0.818s).
-- **CLI help:** `validate_gate.py`, `snapshot_helper.py`, and both snapshot subcommands passed (exit 0).
-- **SHA256 manifest:** 19 project files verified with `sha256sum -c project-docs/integrity/SHA256SUMS`.
-- **Image:** `assets/loop-eye.png`, PNG, 900 × 416, 1-bit grayscale.
-- **Host validation:** runtime behavior in Claude Code, Gemini CLI, and Codex CLI remains unverified.
-- **License:** MIT; see the repository-root `LICENSE`.
+- **Behavioral tests:** 32 passed, 0 failed.
+- **Command:** `python -m unittest discover -s project-docs/tests -p 'test_engine.py' -v` (run against the local implementation workspace).
+- **Python compilation:** `engine.py` and `test_engine.py` compiled successfully with `py_compile`.
+- **CLI:** `engine.py --help` and `engine.py run --help` exited 0.
+- **End-to-end:** the test invoked the actual `engine.py` CLI to plan, run a real local Python task, inspect the persisted output, record file-hash evidence, complete the task, pass the global objective criterion, and read terminal status `COMPLETED`.
+- **Failure/recovery:** tests exercised seeded-defect repair, stale evidence, resume after interrupted execution, uncertain timeouts, concurrent edits, output caps, cancellation, blockers, approval enforcement, idempotency, cycle limits, and lock refusal.
 
-## Unit test command
+## Legacy helper validation
 
-```bash
-python3 -m unittest project-docs/tests/test_helpers.py -v
-```
+- The existing snapshot and review-gate helper suite has a previous recorded result of 27 passed, 0 failed (Python 3.13.5, Linux x86_64, 2026-11-29).
+- **Legacy helper suite in this execution-engine run:** NOT RUN. Its existing source was retained; the new controller was tested separately. Do not treat the prior result as a fresh full-suite run.
 
-Observed result:
+## Host compatibility
 
-```text
-Ran 27 tests in 0.818s
+- **Claude Code:** NOT RUN.
+- **Gemini CLI:** NOT RUN.
+- **Codex CLI:** NOT RUN.
 
-OK
-```
-
-## CLI help commands
-
-```bash
-python3 loop-audit/scripts/validate_gate.py --help
-python3 loop-audit/scripts/snapshot_helper.py --help
-python3 loop-audit/scripts/snapshot_helper.py backup --help
-python3 loop-audit/scripts/snapshot_helper.py restore --help
-```
-
-All four exited with code 0.
-
-## Checksum verification
-
-```bash
-sha256sum -c project-docs/integrity/SHA256SUMS
-```
-
-All 19 listed files reported `OK`.
-
-No live host compatibility is claimed.
+These results verify the local Python execution controller and its behavioral tests only. They do not establish native host invocation, agent-dispatch availability, or host-specific persistence. No release or merge is implied.
