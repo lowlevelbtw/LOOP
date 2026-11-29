@@ -96,7 +96,7 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
      --result-file path/to/agent-output.md
    ```
 
-   Agent results are recorded as `UNVERIFIED`. Inspect the persisted file, validate its claims, test it, and integrate only what passes. If no actual agent API exists, do the work directly or mark delegation unavailable—never create an imaginary agent record.
+   Agent results are recorded as `UNVERIFIED`. Inspect the persisted file, validate its claims, test it, and integrate only what passes. After integration, save the accepted task output to its actual workspace path and use `mark-work` to register that persisted deliverable; do not mark an unreviewed agent response as completed work. If no actual agent API exists, do the work directly or mark delegation unavailable—never create an imaginary agent record.
 7. Do not start dependent tasks until their dependencies are `COMPLETED`. The controller enforces this. Do not treat an agent's `done` message, a plan, or a generated report as task completion.
 
 ## 3. OBSERVE — verify the saved outputs
