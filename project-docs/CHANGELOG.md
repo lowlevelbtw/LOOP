@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — autonomous execution engine preview
+
+- Transformed the installable skill from reviewer-first-only guidance into a LOCATE → OPERATE → OBSERVE → PERFECT execution lifecycle while retaining the evidence-based review framework.
+- Added a standard-library execution controller with a single workspace-local `.loop/state.json`, baseline inventory, dependency-checked task graph, bounded argv execution, scoped approval receipts, idempotency, hash-bound acceptance evidence, recovery, cancellation, blockers, defect repair, and real-agent result recording.
+- Added bounded stdout/stderr tail capture, one-task local concurrency, three-attempt limit, 900-second command timeout cap, 12 iteration cap, and fail-closed workspace state locking.
+- Added 32 behavioral tests including a real CLI end-to-end execution, seeded defect repair, interrupted-run reconciliation, stale evidence detection, approval enforcement, timeout handling, and blocker recovery.
+- Updated the README and review-gate terminal-state vocabulary. Host-specific runtime validation remains unverified; no release or merge is made by this change.
+
+
 ## v1.2.1 — README and identity refresh
 
 - Restored the full project README: review workflow, domain coverage, worked example, completion gate, safety, installation, compatibility, helper scripts, roadmap, provenance, and contributions.
