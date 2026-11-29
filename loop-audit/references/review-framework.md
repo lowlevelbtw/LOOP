@@ -10,7 +10,7 @@ Use these exact status values:
 
 | Field | Allowed values |
 |---|---|
-| Overall result | `COMPLETED`, `INCOMPLETE`, `BLOCKED` |
+| Overall result | `COMPLETED`, `INCOMPLETE`, `BLOCKED`, `CANCELLED` |
 | Check result | `PASSED`, `FAILED`, `NOT RUN`, `INCONCLUSIVE` |
 | Finding status | `OPEN`, `FIXED_UNVERIFIED`, `VERIFIED`, `ACCEPTED_BY_USER`, `NOT_APPLICABLE` |
 
