@@ -5,18 +5,18 @@
 <h1 align="center">LOOP</h1>
 
 <p align="center">
-  <strong>Your agent says “done”. LOOP asks for proof.</strong>
+  <strong>Your agent says “done”. LOOP keeps going until the work is evidenced.</strong>
 </p>
 
 <p align="center">
-  Independent review for work made by agents and humans.
+  Autonomous execution, orchestration, recovery, and evidence-based verification.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Agent%20Skills-open%20format-6c63ff?style=flat-square" alt="Agent Skills format">
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License">
   <img src="https://img.shields.io/badge/Python%20helpers-3.8%2B-3776AB?style=flat-square" alt="Python 3.8 or later">
-  <img src="https://img.shields.io/badge/local%20tests-27%2F27-success?style=flat-square" alt="27 of 27 local unit tests passed">
+  <img src="https://img.shields.io/badge/engine%20tests-32%2F32-success?style=flat-square" alt="27 of 27 local unit tests passed">
 </p>
 
 <div align="center">
@@ -31,44 +31,39 @@
 
 ## What is LOOP?
 
-LOOP is a reviewer-first Agent Skill. Use it **after the work exists**: point it at a codebase, research, a document, a spreadsheet, a strategy, a presentation, a prompt, a skill, or an automation.
+LOOP is an autonomous Agent Skill for carrying bounded objectives through real execution, orchestration, observation, recovery, and iterative correction. It is not a review checklist or a prompt that merely tells another agent what to do.
 
-It reads the actual deliverable, separates what is already good from what needs attention, and helps make safe, evidence-backed fixes.
-
-**No invented defects. No pointless rewrites. No “verified” without proof.**
-
-## Why another review skill?
-
-An agent can say a task is finished without reading the final file, checking every material requirement, or testing its own changes. A confident summary is not evidence.
-
-LOOP is the second look: independent in method, skeptical of claims, and careful with work that already holds up.
-
-## How a review works
+Its execution lifecycle is:
 
 ```mermaid
 flowchart TD
-    A[Existing deliverable] --> B[Inspect the real artifact]
-    B --> C[Map scope and record strengths]
-    C --> D[Findings with evidence and impact]
-    D --> E{Safe fix within scope?}
-    E -->|Yes| F[Save an undo path, then make a narrow fix]
-    E -->|Approval needed| G[Ask first or report BLOCKED]
-    F --> H[Re-read the saved result]
-    H --> I[Try to falsify the fix and run checks]
-    I --> J{Completion gate passes?}
-    J -->|No| D
-    J -->|Yes| K[Report the evidence and result]
+    A[User objective and constraints] --> B[LOCATE: inspect real workspace, tools, permissions and baseline]
+    B --> C[OPERATE: build dependency graph and execute authorised tasks]
+    C --> D[OBSERVE: inspect persisted outputs and run acceptance checks]
+    D --> E{Material criteria pass?}
+    E -->|No; authorised work remains| F[PERFECT: diagnose, correct, re-read and regress]
+    F --> C
+    E -->|Yes| G[COMPLETED with hash-bound evidence]
+    E -->|Blocker or permission boundary| H[BLOCKED / INCOMPLETE / CANCELLED]
 ```
 
-The working cycle is simple:
+**LOCATE** discovers the objective, workspace, baseline, constraints, resources, permissions, dependencies, and real host capabilities. **OPERATE** creates one authoritative dependency-aware task registry, dispatches only to genuine available tools/agents, executes, and integrates. **OBSERVE** reads persisted outputs, compares them with acceptance criteria, and records actual checks. **PERFECT** diagnoses root causes, makes focused improvements, re-reads saved files, falsifies fixes, and runs regression checks.
 
-1. **Inspect** the real files and outputs—not the creator's recap.
-2. **Preserve** verified strengths before changing anything.
-3. **Challenge** claims and log findings with a location, evidence, and impact.
-4. **Correct** only what is safe and in scope. Keep an edit-specific undo path.
-5. **Verify** from the saved result. Try to break the fix, run the relevant checks, then stop or repeat.
+LOOP keeps its reviewer-first framework as a quality-control layer. It preserves verified strengths, records evidence-backed findings, refuses false completion, and protects unrelated user work. **No fake agents. No shell-string execution. No unverified output. No blind retries.**
 
-A review stops after 12 meaningful cycles. The limit is a safety rail, not a promise that every task can be completed.
+## Why execution and review must be connected
+
+A plan is not execution. A tool response is not proof that the intended output was saved. A successful process exit is not proof that its artifact meets the objective. LOOP links task state to persisted file hashes and acceptance checks, then independently reviews the integrated result.
+
+## How an execution works
+
+1. **Locate** the actual workspace and capabilities; establish a baseline and global acceptance criteria.
+2. **Operate** a task graph with dependencies, ownership, bounded execution, and real host delegation only when available.
+3. **Observe** actual persisted files, command receipts, outputs, logs, errors, and acceptance evidence.
+4. **Perfect** only verified defects; preserve edit-specific recovery points, re-read saved results, falsify fixes, and run regression checks.
+5. **Stop truthfully** at `COMPLETED`, `INCOMPLETE`, `BLOCKED`, or `CANCELLED`.
+
+The local controller limits retries, timeouts, task concurrency, inventory size, output capture, and iterations. A limit or stagnation condition never implies success.
 
 ## What LOOP reviews
 
@@ -107,7 +102,7 @@ Until the evidence exists, the result stays `INCOMPLETE`. LOOP does not turn a m
 | `INCOMPLETE` | Work or evidence is still missing. |
 | `BLOCKED` | Permission, access, safety, or an external dependency prevents safe progress. |
 
-A material fix is `VERIFIED` only after LOOP re-reads the persisted result and records a concrete falsification check. Unresolved Medium findings need your explicit acceptance. An agent cannot accept them for you.
+A task or material fix is verified only after LOOP re-reads the persisted result and records concrete, hash-bound evidence and (for material fixes) a falsification check. Unresolved Medium findings need your explicit acceptance. An agent cannot accept them for you.
 
 ## Safety is not optional
 
@@ -141,27 +136,29 @@ These are host-specific entry points. The commands are documented; host behavior
 
 LOOP does not replace your coding, research, writing, or design skills. Install them side by side. Let a specialist create the work; call LOOP afterwards to challenge the result and verify any changes.
 
-The installable unit is deliberately small and self-contained: one `SKILL.md`, its references and templates, plus optional Python helpers.
+The installable unit is self-contained: one `SKILL.md`, its references/templates, and standard-library Python runtime helpers. The local execution controller stores authoritative state in the target workspace at `.loop/state.json`.
 
-## Optional Python helpers
+## Runtime and Python helpers
 
-The helpers use the Python 3 standard library only (Python 3.8+). They are guardrails, not dependencies. If the host has no shell or blocks scripts, follow the Markdown workflow; the review gate still applies.
+The controller and helpers use the Python 3 standard library only (Python 3.8+). `engine.py` is the local execution controller; its workspace-local `.loop/state.json` holds the single authoritative task graph, receipts, evidence hashes, checkpoints, approvals, defects, blockers, and recovery state. If the host cannot run Python, LOOP must disclose that limitation and must not claim controller persistence or command execution.
 
 | Script | Job |
 |---|---|
-| [`validate_gate.py`](loop-audit/scripts/validate_gate.py) | Checks the structured completion-gate record and rejects invalid `COMPLETED` claims. |
+| [`engine.py`](loop-audit/scripts/engine.py) | Plans tasks, executes bounded argv commands, records real host/agent outputs, verifies hash-bound evidence, and reconciles interrupted work. |
 | [`snapshot_helper.py`](loop-audit/scripts/snapshot_helper.py) | Creates non-overwriting snapshots and restores only when path, symlink, and checksum checks pass. |
+| [`validate_gate.py`](loop-audit/scripts/validate_gate.py) | Checks the separate review-gate record; it validates structure, not the truth of evidence. |
 
 Run local checks from the repository root:
 
 ```bash
 python3 -m unittest project-docs/tests/test_helpers.py -v
+python3 loop-audit/scripts/engine.py --help
 python3 loop-audit/scripts/validate_gate.py --help
 python3 loop-audit/scripts/snapshot_helper.py --help
 sha256sum -c project-docs/integrity/SHA256SUMS
 ```
 
-**Local result:** 27 unit tests passed. The checksum manifest covers the project files and lives under `project-docs/integrity/` to keep the repository root clean.
+**Execution engine:** 32 behavioral tests passed in the current local run. The existing helper suite has a separate 27/27 result from its prior recorded run; it has not been rerun in this session. The checksum manifest lives under `project-docs/integrity/`.
 
 ## Compatibility
 
@@ -182,7 +179,7 @@ LOOP/
 │   ├── SKILL.md
 │   ├── references/                  review framework and domain/safety checks
 │   ├── templates/                   report and session-state formats
-│   └── scripts/                     optional Python guardrails
+│   └── scripts/                     execution controller and safety helpers
 └── project-docs/                    maintainer notes and tests
     ├── integrity/                   SHA256 manifest
     └── tests/                       unit tests and acceptance scenarios
@@ -191,8 +188,9 @@ LOOP/
 ## Roadmap
 
 - Run and record the skill in current Claude Code, Gemini CLI, and Codex versions.
-- Collect real review examples across code and non-code work.
-- Improve the checklists from real findings—not by adding process for its own sake.
+- Expand failure-injection and interruption tests from observed engine behavior.
+- Collect real execution and review examples across code and non-code work.
+- Improve only where actual tasks expose a limitation.
 
 ## Provenance & credits
 
