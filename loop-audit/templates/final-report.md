@@ -10,7 +10,7 @@
 
 ## Coverage
 
-| Area | Material? | Reviewed? | Accessible? | Excluded? | Evidence / limitation |
+| Area | Why it matters | Location | Evidence | Material? | Reviewed? | Accessible? | Excluded? |
 |---|---|---|---|---|---|
 
 ## Verified strengths
@@ -56,6 +56,9 @@ Include one `loop-gate` JSON block. Use the schema and exact ID/status values in
   "scope_areas": [
     {
       "name": "Main deliverable",
+      "why": "It is the primary artifact in scope.",
+      "location": "deliverable.md",
+      "evidence": "The artifact was inspected.",
       "material": true,
       "reviewed": false,
       "accessible": true,
