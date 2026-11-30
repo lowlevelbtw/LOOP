@@ -90,3 +90,7 @@ Record each result as `PASSED`, `FAILED`, `NOT RUN`, or `INCONCLUSIVE`, with the
 79. **Sticky cancellation under blocker:** cancel the whole execution, add and resolve a blocker, and confirm the execution remains \`CANCELLED\`.
 80. **Sticky stagnation under blocker:** reach \`STAGNATED\`, add and resolve a blocker, and confirm the continuation remains \`STAGNATED\`.
 
+81. **Workspace-relative plan path:** invoke \`plan plan.json\` with \`--workspace\` pointing to a different current directory; confirm the file resolves inside the selected workspace, not the process working directory.
+82. **Plan symlink rejection:** attempt to register a plan through a symlinked file or parent directory; confirm it fails closed before changing task state.
+83. **Completed-task reopen:** explicitly reopen a diagnosed \`COMPLETED\` task; confirm its evidence is cleared and all completed descendants are reset immediately.
+
