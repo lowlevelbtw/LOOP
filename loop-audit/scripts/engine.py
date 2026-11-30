@@ -250,6 +250,7 @@ def validate_state_shape(state):
             proof = reconciliation.get("evidence") if isinstance(reconciliation, dict) else None
             if (
                 not isinstance(reconciliation, dict)
+                or not isinstance(reconciliation.get("outcome"), str)
                 or reconciliation.get("outcome") not in {"APPLIED", "NOT_APPLIED"}
                 or not isinstance(reconciliation.get("reason"), str)
                 or not reconciliation["reason"].strip()
@@ -298,7 +299,9 @@ def validate_state_shape(state):
         attempt = execution.get("attempt")
         if (
             not isinstance(execution.get("id"), str) or not execution["id"]
+            or not isinstance(execution.get("task_id"), str)
             or execution.get("task_id") not in state["tasks"]
+            or not isinstance(execution.get("status"), str)
             or execution.get("status") not in execution_statuses
             or not isinstance(execution.get("argv"), list) or not execution["argv"]
             or any(not isinstance(arg, str) for arg in execution["argv"])
