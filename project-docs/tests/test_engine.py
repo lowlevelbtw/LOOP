@@ -115,7 +115,7 @@ class EngineCase(unittest.TestCase):
         self.plan()
         with self.assertRaisesRegex(PermissionError, "recorded task-scoped approval"):
             engine.run_task(self.root, "write", self.python_command("print('x')"), True, 5, "approval-missing")
-        with self.assertRaisesRegex(PermissionError, "no recorded user approval"):
+        with self.assertRaisesRegex(PermissionError, "caller-attested approval receipt"):
             engine.run_task(self.root, "write", self.python_command("print('x')"), True, 5, "approval-wrong", approval_reference="wrong-reference")
         self.assertEqual(engine.load_state(self.root)["tasks"]["write"]["status"], "READY")
 
@@ -168,6 +168,7 @@ class EngineCase(unittest.TestCase):
     def test_seeded_defect_is_diagnosed_repaired_and_reverified(self):
         self.plan()
         self.run_write("wrong output")
+        engine.mark_work(self.root, "write", "Registered the incorrect output for verification", "artifact.txt")
         engine.record_check(self.root, "write", "write-A1", "FAILED", "Persisted result has wrong content", "artifact.txt")
         engine.note_defect(self.root, "DEF-REPAIR", "High", "Result content is incorrect", "artifact.txt contains wrong output")
         engine.reopen_task(self.root, "write", "Output did not match the acceptance criterion", "Re-read artifact.txt and confirmed mismatch")
@@ -192,7 +193,7 @@ class EngineCase(unittest.TestCase):
         self.plan()
         self.run_write()
         with self.assertRaisesRegex(ValueError, "mark-work"):
-            engine.record_check(self.root, "write", "write-A1", "PASSED", "model says passed")
+            engine.record_check(self.root, "write", "write-A1", "PASSED", "model says passed", "artifact.txt")
         engine.mark_work(self.root, "write", "Persisted output is now registered", "artifact.txt")
         with self.assertRaisesRegex(ValueError, "persisted"):
             engine.record_check(self.root, "write", "write-A1", "PASSED", "model says passed")
@@ -339,7 +340,7 @@ class EngineCase(unittest.TestCase):
         self.assertEqual(state["approvals"][-1]["scope"], "test fixture only")
 
     def test_stagnation_and_iteration_limits_stop_unproductive_cycles(self):
-        for _ in range(4):
+        for _ in range(3):
             engine.observe(self.root)
         state = engine.load_state(self.root)
         self.assertEqual(state["continuation"], "STAGNATED")
@@ -519,7 +520,7 @@ class EngineCase(unittest.TestCase):
 
     def test_stagnation_and_cycle_cap_prevent_new_execution(self):
         self.plan()
-        for _ in range(3):
+        for _ in range(4):
             engine.observe(self.root)
         with self.assertRaisesRegex(RuntimeError, "continuation is STAGNATED"):
             self.run_write(key="blocked-after-stagnation")
