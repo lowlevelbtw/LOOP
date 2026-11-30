@@ -179,6 +179,72 @@ def inventory(root):
     return found, errors
 
 
+def validate_state_shape(state):
+    """Fail closed on malformed state before lifecycle code accesses nested fields."""
+    mapping_fields = ("tasks", "baseline")
+    list_fields = (
+        "acceptance_criteria", "baseline_errors", "agent_executions",
+        "checkpoints", "iterations", "defects", "evidence", "approvals",
+        "blockers", "executions",
+    )
+    for field in mapping_fields:
+        if not isinstance(state.get(field), dict):
+            raise ValueError(f"malformed LOOP state: {field} must be an object")
+    for field in list_fields:
+        if not isinstance(state.get(field), list):
+            raise ValueError(f"malformed LOOP state: {field} must be an array")
+    revision = state.get("revision")
+    if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
+        raise ValueError("malformed LOOP state: revision must be a non-negative integer")
+    if not isinstance(state.get("objective"), str) or not state["objective"].strip():
+        raise ValueError("malformed LOOP state: objective must be a non-empty string")
+    if not isinstance(state.get("execution_id"), str) or not state["execution_id"]:
+        raise ValueError("malformed LOOP state: execution_id is required")
+    if not isinstance(state.get("continuation"), str):
+        raise ValueError("malformed LOOP state: continuation must be a string")
+    if not isinstance(state.get("workspace_identity", {}), dict):
+        raise ValueError("malformed LOOP state: workspace_identity must be an object")
+
+    task_statuses = {
+        "PENDING", "READY", "RUNNING", "SUCCEEDED", "FAILED", "RUN_UNCERTAIN",
+        "CANCELLED", "AWAITING_VERIFICATION", "VERIFICATION_FAILED", "VERIFIED",
+        "COMPLETED",
+    }
+    criterion_statuses = {"NOT RUN", "PASSED", "FAILED", "INCONCLUSIVE"}
+    for task_id, task in state["tasks"].items():
+        if not isinstance(task_id, str) or not ID_RE.fullmatch(task_id) or not isinstance(task, dict):
+            raise ValueError("malformed LOOP state: task registry entry is invalid")
+        if task.get("id") != task_id or not isinstance(task.get("objective"), str):
+            raise ValueError(f"malformed LOOP state: task {task_id} identity/objective is invalid")
+        if not isinstance(task.get("depends_on"), list) or any(
+            not isinstance(dep, str) for dep in task["depends_on"]
+        ):
+            raise ValueError(f"malformed LOOP state: task {task_id} dependencies are invalid")
+        if not isinstance(task.get("acceptance"), list) or not task["acceptance"]:
+            raise ValueError(f"malformed LOOP state: task {task_id} acceptance criteria are invalid")
+        if task.get("status") not in task_statuses:
+            raise ValueError(f"malformed LOOP state: task {task_id} status is invalid")
+        attempts = task.get("attempts")
+        if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 0:
+            raise ValueError(f"malformed LOOP state: task {task_id} attempts are invalid")
+        for criterion in task["acceptance"]:
+            if (
+                not isinstance(criterion, dict)
+                or not isinstance(criterion.get("id"), str)
+                or not isinstance(criterion.get("criterion"), str)
+                or criterion.get("status") not in criterion_statuses
+            ):
+                raise ValueError(f"malformed LOOP state: task {task_id} has an invalid acceptance record")
+    for criterion in state["acceptance_criteria"]:
+        if (
+            not isinstance(criterion, dict)
+            or not isinstance(criterion.get("id"), str)
+            or not isinstance(criterion.get("criterion"), str)
+            or criterion.get("status") not in criterion_statuses
+        ):
+            raise ValueError("malformed LOOP state: global acceptance record is invalid")
+
+
 def load_state(root):
     path = loop_dir(root) / "state.json"
     if path.is_symlink() or not path.is_file():
@@ -195,6 +261,7 @@ def load_state(root):
     stat = root.stat()
     if identity and (identity.get("device"), identity.get("inode")) != (stat.st_dev, stat.st_ino):
         raise ValueError("workspace identity changed; refusing automatic resume")
+    validate_state_shape(state)
     return state
 
 
