@@ -34,7 +34,7 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
    ```
 
    The engine creates `.loop/state.json`, records workspace identity, baseline hashes/metadata, objective, criteria, checkpoints, evidence registers, execution receipts, defect records, approval records, and continuation state. It refuses to overwrite existing state. For a resumed run, do not initialise again; use **OBSERVE / resume**.
-5. Inventory is bounded, skips `.git`, `.loop`, and dependency/cache directories, and records symlink targets without traversing them; content reached through a symlink is not inventoried. Large files are recorded by metadata rather than content hash. Report any inventory errors or excluded material data; they prevent a claim of full baseline coverage.
+5. Inventory is bounded, skips `.git`, `.loop`, and dependency/cache directories, and records symlink targets without traversing them; content reached through a symlink is not inventoried. Large files are recorded by metadata rather than content hash. Report any inventory errors or excluded material data; they prevent a claim of full baseline coverage. The engine stores the most recent inventory errors from init, observe, or resume; status reports that stored result and refuses COMPLETED while any error remains. Status does not rescan the workspace, so run resume or observe after access or workspace changes to refresh the inventory.
 
 ## 2. OPERATE — plan, dispatch, execute, integrate
 
@@ -141,7 +141,7 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
      --workspace . path/to/file
    ```
 
-   Record the manifest path and original hash in the session evidence. For Git work, preserve a targeted diff/hunk or an edit-specific patch. Never use a repository-wide reset for one change. The snapshot helper's restore requires the current file hash to match the expected post-edit hash; never force it over concurrent work.
+   Record the manifest path and original hash in the session evidence. For Git work, preserve a targeted diff/hunk or an edit-specific patch. Never use a repository-wide reset for one change. Restore accepts only a helper-generated manifest.json inside .loop/backups/<snapshot>/ and the matching payload from that same snapshot directory; it rejects arbitrary manifest files and cross-snapshot payloads. The current-file hash check is performed immediately before atomic replacement, but a non-cooperating writer can still race that final check; do not treat it as a universal filesystem lock.
 4. Edit only the agreed scope. Re-read the persisted file. Attempt to falsify each material fix with a counterexample or focused regression check. Re-run affected tests and checks, not unrelated suites unless integration demands it. Record the actual output and fresh evidence hash.
 5. If execution or verification fails, or a completed result needs a diagnosed correction, explicitly reopen the `FAILED`, `VERIFICATION_FAILED`, `AWAITING_VERIFICATION`, `VERIFIED`, or `COMPLETED` task:
 
@@ -174,7 +174,7 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
   python3 <path-to-loop-audit>/scripts/engine.py --workspace . status
   ```
 
-  Resume re-hashes task deliverables, acceptance evidence, blocker-resolution proofs, defect-resolution proofs, and uncertain-execution reconciliation proofs; detects user/concurrent workspace changes against the baseline; marks interrupted `RUNNING` tasks and receipts `RUN_UNCERTAIN`; invalidates completed tasks with stale evidence; and resets completed downstream tasks to `PENDING` when a prerequisite becomes invalid. A task with unresolved uncertainty remains blocked from verification and from its dependent tasks; use the explicit `reconcile-uncertain` command only after manual inspection. It preserves user edits. `status` performs read-only live evidence checks as well. Treat any stale `RUNNING` record as uncertain until reconciled. Never replay a side effect merely because state says it was running.
+  Resume re-hashes task deliverables, acceptance evidence, blocker-resolution proofs, defect-resolution proofs, and uncertain-execution reconciliation proofs; refreshes the latest bounded workspace inventory and its errors; detects user/concurrent workspace changes against the baseline; marks interrupted `RUNNING` tasks and receipts `RUN_UNCERTAIN`; invalidates completed tasks with stale evidence; and resets completed downstream tasks to `PENDING` when a prerequisite becomes invalid. A task with unresolved uncertainty remains blocked from verification and from its dependent tasks; use the explicit `reconcile-uncertain` command only after manual inspection. It preserves user edits. `status` performs read-only live evidence checks as well. Treat any stale `RUNNING` record as uncertain until reconciled. Never replay a side effect merely because state says it was running.
 - Workspace-local persistence survives process restarts but not deletion/loss of the workspace. If the host workspace is ephemeral or has no durable storage, disclose it and use the safest available persistent workspace location only within user-approved scope.
 - For safe cancellation:
 
