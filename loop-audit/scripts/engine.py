@@ -204,10 +204,24 @@ def validate_state_shape(state):
                            "RECONCILED", "RECONCILED_WITH_UNCERTAINTY"}
     if not isinstance(state.get("continuation"), str) or state["continuation"] not in continuation_values:
         raise ValueError("malformed LOOP state: continuation is invalid")
-    if "continuation_before_blocked" in state and state["continuation_before_blocked"] not in continuation_values:
+    if "continuation_before_blocked" in state and (
+        not isinstance(state["continuation_before_blocked"], str)
+        or state["continuation_before_blocked"] not in continuation_values
+    ):
         raise ValueError("malformed LOOP state: continuation_before_blocked is invalid")
-    if not isinstance(state.get("workspace_identity", {}), dict):
+    identity = state.get("workspace_identity", {})
+    if not isinstance(identity, dict):
         raise ValueError("malformed LOOP state: workspace_identity must be an object")
+    for field in ("device", "inode"):
+        value = identity.get(field)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"malformed LOOP state: workspace_identity.{field} is invalid")
+    if len(state["tasks"]) > MAX_TASKS:
+        raise ValueError("malformed LOOP state: task limit exceeded")
+    if not state["acceptance_criteria"]:
+        raise ValueError("malformed LOOP state: global acceptance criteria cannot be empty")
+    if any(not isinstance(item, str) or not item.strip() for item in state["baseline_errors"]):
+        raise ValueError("malformed LOOP state: baseline_errors must contain non-empty strings")
 
     task_statuses = {
         "PENDING", "READY", "RUNNING", "SUCCEEDED", "FAILED", "RUN_UNCERTAIN",
@@ -264,7 +278,54 @@ def validate_state_shape(state):
     for field in ("executions", "agent_executions", "checkpoints", "defects", "approvals", "blockers", "evidence", "iterations"):
         if any(not isinstance(item, dict) for item in state[field]):
             raise ValueError(f"malformed LOOP state: {field} entries must be objects")
-    topological(state["tasks"])
+
+    blocker_statuses = {"OPEN", "RESOLVED"}
+    for blocker in state["blockers"]:
+        if (
+            not isinstance(blocker.get("id"), str) or not ID_RE.fullmatch(blocker["id"])
+            or not isinstance(blocker.get("reason"), str) or not blocker["reason"].strip()
+            or not isinstance(blocker.get("next_safe_step"), str) or not blocker["next_safe_step"].strip()
+            or blocker.get("status") not in blocker_statuses
+        ):
+            raise ValueError("malformed LOOP state: blocker record is invalid")
+        if blocker["status"] == "RESOLVED":
+            proof = blocker.get("resolution")
+            if not isinstance(proof, dict) or not all(
+                isinstance(proof.get(key), str) and proof[key].strip()
+                for key in ("description", "path", "sha256")
+            ) or not re.fullmatch(r"[0-9a-f]{64}", proof["sha256"]):
+                raise ValueError("malformed LOOP state: resolved blocker proof is invalid")
+
+    defect_statuses = {"OPEN", "RESOLVED_VERIFIED"}
+    for defect in state["defects"]:
+        if (
+            not isinstance(defect.get("id"), str) or not ID_RE.fullmatch(defect["id"])
+            or defect.get("severity") not in {"Critical", "High", "Medium", "Low"}
+            or not isinstance(defect.get("description"), str) or not defect["description"].strip()
+            or not isinstance(defect.get("evidence"), str) or not defect["evidence"].strip()
+            or defect.get("status") not in defect_statuses
+        ):
+            raise ValueError("malformed LOOP state: defect record is invalid")
+        if defect["status"] == "RESOLVED_VERIFIED":
+            proof = defect.get("verification")
+            if not isinstance(proof, dict) or not all(
+                isinstance(proof.get(key), str) and proof[key].strip()
+                for key in ("description", "path", "sha256")
+            ) or not re.fullmatch(r"[0-9a-f]{64}", proof["sha256"]):
+                raise ValueError("malformed LOOP state: verified defect proof is invalid")
+
+    for approval in state["approvals"]:
+        if not all(
+            isinstance(approval.get(key), str) and approval[key].strip()
+            for key in ("action", "scope", "approval_reference")
+        ):
+            raise ValueError("malformed LOOP state: approval record is invalid")
+
+    order = topological(state["tasks"])
+    if "task_order" in state and (
+        not isinstance(state["task_order"], list) or state["task_order"] != order
+    ):
+        raise ValueError("malformed LOOP state: task_order does not match the dependency graph")
 
 
 def load_state(root):
