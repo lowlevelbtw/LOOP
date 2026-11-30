@@ -285,6 +285,7 @@ def validate_state_shape(state):
             not isinstance(blocker.get("id"), str) or not ID_RE.fullmatch(blocker["id"])
             or not isinstance(blocker.get("reason"), str) or not blocker["reason"].strip()
             or not isinstance(blocker.get("next_safe_step"), str) or not blocker["next_safe_step"].strip()
+            or not isinstance(blocker.get("status"), str)
             or blocker.get("status") not in blocker_statuses
         ):
             raise ValueError("malformed LOOP state: blocker record is invalid")
@@ -300,9 +301,11 @@ def validate_state_shape(state):
     for defect in state["defects"]:
         if (
             not isinstance(defect.get("id"), str) or not ID_RE.fullmatch(defect["id"])
+            or not isinstance(defect.get("severity"), str)
             or defect.get("severity") not in {"Critical", "High", "Medium", "Low"}
             or not isinstance(defect.get("description"), str) or not defect["description"].strip()
             or not isinstance(defect.get("evidence"), str) or not defect["evidence"].strip()
+            or not isinstance(defect.get("status"), str)
             or defect.get("status") not in defect_statuses
         ):
             raise ValueError("malformed LOOP state: defect record is invalid")
