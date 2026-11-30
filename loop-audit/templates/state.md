@@ -8,7 +8,7 @@ Use this file only for substantial or multi-cycle reviews. Store it at `.loop/st
 - **Started / last reconciled:**
 - **Deliverable:**
 - **Authorized scope:**
-- **Status:** `COMPLETED | INCOMPLETE | BLOCKED`
+- **Status:** `COMPLETED | INCOMPLETE | BLOCKED | CANCELLED`
 - **Cycle:** (maximum 12)
 
 ## Coverage
