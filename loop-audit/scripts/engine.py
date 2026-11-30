@@ -290,7 +290,7 @@ def add_plan(root, plan_path):
     specs = data.get("tasks") if isinstance(data, dict) else None
     if not isinstance(specs, list) or not specs or len(specs) > MAX_TASKS:
         raise ValueError(f"plan must contain 1..{MAX_TASKS} tasks in a 'tasks' array")
-    tasks = {}
+    planned = {}
     for item in specs:
         if not isinstance(item, dict):
             raise ValueError("each task must be a JSON object")
@@ -301,7 +301,7 @@ def add_plan(root, plan_path):
         criteria = item.get("acceptance", [])
         if not isinstance(task_id, str) or not ID_RE.fullmatch(task_id):
             raise ValueError(f"invalid task id: {task_id!r}")
-        if task_id in tasks:
+        if task_id in planned:
             raise ValueError(f"duplicate task id: {task_id}")
         if not isinstance(title, str) or not title.strip():
             raise ValueError(f"task {task_id} requires an objective")
@@ -311,35 +311,88 @@ def add_plan(root, plan_path):
             raise ValueError(f"task {task_id} depends_on must be an array of IDs")
         if not isinstance(criteria, list) or not criteria or any(not isinstance(x, str) or not x.strip() for x in criteria):
             raise ValueError(f"task {task_id} requires non-empty acceptance strings")
-        tasks[task_id] = {
-            "id": task_id, "objective": title.strip(), "owner": owner,
-            "depends_on": deps, "acceptance": [
-                {"id": f"{task_id}-A{i+1}", "criterion": x.strip(), "status": "NOT RUN", "evidence": None}
-                for i, x in enumerate(criteria)
-            ],
-            "status": "PENDING", "attempts": 0, "command_fingerprint": None,
-            "created_utc": utc_now(), "updated_utc": utc_now()
+        planned[task_id] = {
+            "id": task_id, "objective": title.strip(), "owner": owner.strip(),
+            "depends_on": list(deps), "criteria_text": [x.strip() for x in criteria]
         }
-    order = topological(tasks)
+
     def change(state):
-        if state["tasks"]:
-            raise ValueError("task plan already exists; do not silently replace the authoritative registry")
-        state["tasks"] = tasks
+        tasks = state["tasks"]
+        added, updated = [], []
+        for task_id, spec in planned.items():
+            if task_id not in tasks:
+                tasks[task_id] = {
+                    "id": task_id, "objective": spec["objective"], "owner": spec["owner"],
+                    "depends_on": spec["depends_on"], "acceptance": [
+                        {"id": f"{task_id}-A{i+1}", "criterion": criterion,
+                         "status": "NOT RUN", "evidence": None}
+                        for i, criterion in enumerate(spec["criteria_text"])
+                    ],
+                    "status": "PENDING", "attempts": 0, "command_fingerprint": None,
+                    "created_utc": utc_now(), "updated_utc": utc_now()
+                }
+                added.append(task_id)
+                continue
+
+            task = tasks[task_id]
+            existing_criteria = [item.get("criterion") for item in task["acceptance"]]
+            changed = (
+                task["objective"] != spec["objective"]
+                or task.get("owner", "orchestrator") != spec["owner"]
+                or task["depends_on"] != spec["depends_on"]
+                or existing_criteria != spec["criteria_text"]
+            )
+            if changed:
+                started = (
+                    task["status"] not in {"PENDING", "READY"}
+                    or task.get("attempts", 0) > 0
+                    or task.get("work_evidence") is not None
+                    or any(item.get("evidence") is not None or item.get("status") != "NOT RUN"
+                           for item in task["acceptance"])
+                )
+                if started:
+                    raise ValueError(
+                        f"task {task_id} has started; objective and acceptance are immutable, "
+                        "and dependencies cannot change until a new task ID is created"
+                    )
+                task["objective"] = spec["objective"]
+                task["owner"] = spec["owner"]
+                task["depends_on"] = spec["depends_on"]
+                task["acceptance"] = [
+                    {"id": f"{task_id}-A{i+1}", "criterion": criterion,
+                     "status": "NOT RUN", "evidence": None}
+                    for i, criterion in enumerate(spec["criteria_text"])
+                ]
+                task["updated_utc"] = utc_now()
+                updated.append(task_id)
+
+        if len(tasks) > MAX_TASKS:
+            raise ValueError(f"merged plan exceeds the {MAX_TASKS}-task limit")
+        order = topological(tasks)
         state["task_order"] = order
         refresh_ready(state)
-        state["checkpoints"].append({"at": utc_now(), "event": "PLAN_RECORDED", "task_count": len(tasks)})
+        if added or updated or not state.get("task_order"):
+            state["checkpoints"].append({
+                "at": utc_now(),
+                "event": "PLAN_MERGED" if len(tasks) > len(added) else "PLAN_RECORDED",
+                "added_task_ids": added,
+                "updated_task_ids": updated,
+                "task_count": len(tasks)
+            })
     return mutate(root, change)
-
 
 def safe_relative(root, value, must_exist=False):
     candidate = Path(value)
-    if candidate.is_absolute():
-        raise ValueError("evidence paths must be workspace-relative")
+    if candidate.is_absolute() or not candidate.parts:
+        raise ValueError("evidence paths must be non-empty and workspace-relative")
     if any(part in {"..", ".loop"} for part in candidate.parts):
         raise ValueError("evidence path cannot escape the workspace or point inside .loop")
     path = root / candidate
-    if path.is_symlink():
-        raise ValueError("evidence path cannot be a symlink")
+    current = root
+    for part in candidate.parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError("evidence path cannot traverse symlinks")
     resolved = path.resolve(strict=must_exist)
     try:
         resolved.relative_to(root)
@@ -373,9 +426,9 @@ def run_task(root, task_id, argv, allow_execution, timeout, idempotency_key, ret
         raise PermissionError("command execution requires the explicit --allow-execution flag")
     if not isinstance(approval_reference, str) or not approval_reference.strip():
         raise PermissionError("command execution requires a recorded task-scoped approval reference")
-    if not argv or not isinstance(argv, list):
-        raise ValueError("provide a command after --; shell strings are not accepted")
-    if not idempotency_key or len(idempotency_key) > 128:
+    if not isinstance(argv, list) or not argv or any(not isinstance(item, str) or "\x00" in item for item in argv) or not argv[0].strip():
+        raise ValueError("provide a non-empty argv array of NUL-free strings after --; shell strings are not accepted")
+    if not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 128:
         raise ValueError("a non-empty idempotency key of at most 128 characters is required")
     if timeout < 1 or timeout > MAX_TIMEOUT:
         raise ValueError(f"timeout must be between 1 and {MAX_TIMEOUT} seconds")
@@ -388,6 +441,8 @@ def run_task(root, task_id, argv, allow_execution, timeout, idempotency_key, ret
     evidence_dir.mkdir(exist_ok=True)
     holder = {}
     def start(state):
+        if state.get("continuation") in {"CANCELLED", "BLOCKED", "STAGNATED", "CYCLE_LIMIT_REACHED"}:
+            raise RuntimeError(f"execution stopped because continuation is {state['continuation']}")
         if any(t["status"] == "RUNNING" for t in state["tasks"].values()):
             raise RuntimeError("execution concurrency limit is 1; another task is RUNNING")
         if task_id not in state["tasks"]:
@@ -520,16 +575,16 @@ def run_task(root, task_id, argv, allow_execution, timeout, idempotency_key, ret
 
 
 def mark_work(root, task_id, summary, output_path):
-    """Record work performed through a genuine host tool or verified manual edit."""
-    if not summary.strip():
+    """Record a persisted deliverable produced by a host tool or local command."""
+    if not isinstance(summary, str) or not summary.strip():
         raise ValueError("work summary is required")
     path = safe_relative(root, output_path, must_exist=True)
     evidence = {"description": summary.strip(), "path": Path(output_path).as_posix(),
                 "sha256": digest_file(path), "recorded_utc": utc_now(), "source": "HOST_TOOL_OR_MANUAL"}
     def change(state):
         task = state["tasks"].get(task_id)
-        if not task or task["status"] != "READY":
-            raise ValueError("only a READY task can be marked worked")
+        if not task or task["status"] not in {"READY", "SUCCEEDED"}:
+            raise ValueError("work can be registered only for a READY host task or a SUCCEEDED local task")
         if any(state["tasks"][dep]["status"] != "COMPLETED" for dep in task["depends_on"]):
             raise ValueError("task dependencies are not completed")
         task["status"] = "AWAITING_VERIFICATION"
@@ -565,8 +620,8 @@ def record_check(root, task_id, criterion_id, status, evidence_text, evidence_pa
         target_criteria = task["acceptance"] if task else (state["acceptance_criteria"] if task_id == "objective" else None)
         if target_criteria is None:
             raise ValueError(f"unknown task: {task_id}")
-        if task and task["status"] in {"PENDING", "READY", "COMPLETED", "CANCELLED", "RUN_UNCERTAIN"}:
-            raise ValueError("task must have completed work before its output can be verified")
+        if task and task["status"] != "AWAITING_VERIFICATION":
+            raise ValueError("task must register a persisted work product with mark-work before verification")
         criterion = next((x for x in target_criteria if x["id"] == criterion_id), None)
         if not criterion:
             raise ValueError(f"unknown acceptance criterion: {criterion_id}")
@@ -595,25 +650,12 @@ def complete_task(root, task_id):
         if task["status"] != "VERIFIED":
             raise ValueError("task cannot complete until all acceptance criteria have PASSED")
         work_ev = task.get("work_evidence")
-        if work_ev:
-            try:
-                work_path = safe_relative(root, work_ev["path"], must_exist=True)
-                if digest_file(work_path) != work_ev["sha256"]:
-                    task["status"] = "AWAITING_VERIFICATION"
-                    stale["criterion"] = "WORK_OUTPUT"
-                    return
-            except (OSError, ValueError, KeyError):
+        if not evidence_matches(root, work_ev or {}):
+            if work_ev:
                 task["status"] = "AWAITING_VERIFICATION"
                 stale["criterion"] = "WORK_OUTPUT"
                 return
-        else:
-            latest = next((x for x in reversed(state["executions"]) if x["task_id"] == task_id), None)
-            if not latest or latest.get("status") != "SUCCEEDED":
-                raise ValueError("task needs a successful execution receipt or persisted host-tool work evidence")
-            for field, hash_field in (("stdout_path", "stdout_sha256"), ("stderr_path", "stderr_sha256")):
-                log_path = safe_run_log(root, latest[field])
-                if digest_file(log_path) != latest[hash_field]:
-                    raise ValueError("execution evidence changed; reconcile and re-verify")
+            raise ValueError("task requires an explicitly registered persisted work product; run mark-work first")
         for criterion in task["acceptance"]:
             ev = criterion.get("evidence") or {}
             try:
@@ -688,17 +730,11 @@ def resume(root):
         for task in state["tasks"].values():
             for criterion in task["acceptance"]:
                 ev = criterion.get("evidence") or {}
-                if criterion["status"] == "PASSED" and ev.get("path"):
-                    try:
-                        path = safe_relative(root, ev["path"], must_exist=True)
-                        valid = digest_file(path) == ev.get("sha256")
-                    except (OSError, ValueError):
-                        valid = False
-                    if not valid:
-                        criterion["status"] = "INCONCLUSIVE"
-                        criterion["evidence"] = None
-                        if task["status"] in {"VERIFIED", "COMPLETED"}:
-                            task["status"] = "AWAITING_VERIFICATION"
+                if criterion["status"] == "PASSED" and not evidence_matches(root, ev):
+                    criterion["status"] = "INCONCLUSIVE"
+                    criterion["evidence"] = None
+                    if task["status"] in {"VERIFIED", "COMPLETED"}:
+                        task["status"] = "AWAITING_VERIFICATION"
             work_ev = task.get("work_evidence")
             if work_ev and task["status"] == "COMPLETED":
                 try:
@@ -708,17 +744,8 @@ def resume(root):
                     valid = False
                 if not valid:
                     task["status"] = "AWAITING_VERIFICATION"
-            if task["status"] == "COMPLETED" and not work_ev:
-                latest = next((x for x in reversed(state["executions"]) if x["task_id"] == task["id"]), None)
-                try:
-                    valid_logs = bool(latest and latest.get("status") == "SUCCEEDED")
-                    for field, hash_field in (("stdout_path", "stdout_sha256"), ("stderr_path", "stderr_sha256")):
-                        log_path = safe_run_log(root, latest[field]) if valid_logs else None
-                        valid_logs = valid_logs and digest_file(log_path) == latest[hash_field]
-                except (OSError, ValueError, KeyError, TypeError):
-                    valid_logs = False
-                if not valid_logs:
-                    task["status"] = "AWAITING_VERIFICATION"
+            if task["status"] == "COMPLETED" and not evidence_matches(root, work_ev or {}):
+                task["status"] = "AWAITING_VERIFICATION"
         for criterion in state["acceptance_criteria"]:
             if criterion["status"] == "PASSED" and not evidence_matches(root, criterion.get("evidence") or {}):
                 criterion["status"] = "INCONCLUSIVE"
@@ -749,9 +776,23 @@ def resume(root):
                 if not valid:
                     defect["status"] = "OPEN"
                     defect["reopened_reason"] = "resolution evidence changed or disappeared during resume"
+        invalidated = []
+        for task_id in topological(state["tasks"]):
+            task = state["tasks"][task_id]
+            if any(state["tasks"][dep]["status"] != "COMPLETED" for dep in task["depends_on"]):
+                if task["status"] in {"COMPLETED", "VERIFIED", "AWAITING_VERIFICATION", "VERIFICATION_FAILED", "FAILED"}:
+                    task["status"] = "PENDING"
+                    task["work_evidence"] = None
+                    for criterion in task["acceptance"]:
+                        criterion["status"] = "NOT RUN"
+                        criterion["evidence"] = None
+                    task["updated_utc"] = utc_now()
+                    invalidated.append(task_id)
+
         base = state["baseline"]
         holder["reconciliation"] = {
             "uncertain_tasks": uncertain,
+            "invalidated_dependent_tasks": invalidated,
             "added": sorted(set(current)-set(base)),
             "removed": sorted(set(base)-set(current)),
             "changed": sorted(k for k in set(base)&set(current) if base[k] != current[k]),
@@ -799,14 +840,16 @@ def cancel(root, task_id=None):
 
 
 def reopen_task(root, task_id, reason, evidence):
-    """Explicitly reopen a task after a diagnosed verification failure."""
-    if not reason.strip() or not evidence.strip():
+    """Reopen a diagnosed failed or stale task without replaying an uncertain process."""
+    if not all(isinstance(x, str) and x.strip() for x in (reason, evidence)):
         raise ValueError("reopening requires a diagnosis and evidence")
     def change(state):
         task = state["tasks"].get(task_id)
-        if not task or task["status"] != "VERIFICATION_FAILED":
-            raise ValueError("only a VERIFICATION_FAILED task can be reopened")
-        task["status"] = "READY"
+        allowed = {"FAILED", "VERIFICATION_FAILED", "AWAITING_VERIFICATION"}
+        if not task or task["status"] not in allowed:
+            raise ValueError("only FAILED, VERIFICATION_FAILED, or AWAITING_VERIFICATION tasks can be reopened; RUN_UNCERTAIN requires manual reconciliation")
+        ready = all(state["tasks"][dep]["status"] == "COMPLETED" for dep in task["depends_on"])
+        task["status"] = "READY" if ready else "PENDING"
         task["reopened_reason"] = {"reason": reason.strip(), "evidence": evidence.strip(), "at": utc_now()}
         task["work_evidence"] = None
         for criterion in task["acceptance"]:
@@ -893,26 +936,66 @@ def resolve_blocker(root, blocker_id, resolution, evidence_path):
     return mutate(root, change)
 
 
+def task_completion_evidence_valid(root, task):
+    if not evidence_matches(root, task.get("work_evidence") or {}):
+        return False
+    criteria = task.get("acceptance", [])
+    return bool(criteria) and all(
+        item.get("status") == "PASSED"
+        and evidence_matches(root, item.get("evidence") or {})
+        for item in criteria
+    )
+
+
 def status(root):
+    """Report live evidence validity without mutating the persisted execution record."""
     state = load_state(root)
     tasks = state["tasks"]
+    task_statuses = {key: value["status"] for key, value in tasks.items()}
+    for task_id in topological(tasks):
+        task = tasks[task_id]
+        if task_statuses[task_id] == "COMPLETED":
+            deps_valid = all(task_statuses[dep] == "COMPLETED" for dep in task["depends_on"])
+            if not deps_valid or not task_completion_evidence_valid(root, task):
+                task_statuses[task_id] = "AWAITING_VERIFICATION"
+
     all_criteria = (
-        all(c["status"] == "PASSED" and evidence_matches(root, c.get("evidence") or {})
-            for t in tasks.values() for c in t["acceptance"])
-        and all(c["status"] == "PASSED" and evidence_matches(root, c.get("evidence") or {})
+        all(task_statuses[key] == "COMPLETED" for key in tasks)
+        and all(c.get("status") == "PASSED" and evidence_matches(root, c.get("evidence") or {})
                 for c in state["acceptance_criteria"])
     )
-    all_done = bool(tasks) and all(t["status"] == "COMPLETED" for t in tasks.values())
-    no_open_defects = all(x["status"] == "RESOLVED_VERIFIED" for x in state["defects"])
-    terminal = "COMPLETED" if all_done and all_criteria and no_open_defects and not state["baseline_errors"] else "INCOMPLETE"
-    if state["continuation"] == "CANCELLED":
+    all_done = bool(tasks) and all(value == "COMPLETED" for value in task_statuses.values())
+    no_open_defects = all(
+        item.get("status") == "RESOLVED_VERIFIED"
+        and evidence_matches(root, item.get("verification") or {})
+        for item in state["defects"]
+    )
+    open_blockers = []
+    for item in state["blockers"]:
+        if item.get("status") == "OPEN":
+            open_blockers.append(item)
+        elif item.get("status") == "RESOLVED" and not evidence_matches(root, item.get("resolution") or {}):
+            reopened = dict(item)
+            reopened["status"] = "OPEN"
+            reopened["reopened_reason"] = "resolution evidence changed or disappeared"
+            open_blockers.append(reopened)
+
+    terminal = "COMPLETED" if all_done and all_criteria and no_open_defects and not open_blockers and not state["baseline_errors"] else "INCOMPLETE"
+    if state.get("continuation") == "CANCELLED":
         terminal = "CANCELLED"
-    open_blockers = [item for item in state["blockers"] if item.get("status") == "OPEN"]
-    if open_blockers:
+    if open_blockers or state.get("continuation") == "BLOCKED":
         terminal = "BLOCKED"
+    if state.get("continuation") in {"STAGNATED", "CYCLE_LIMIT_REACHED"}:
+        terminal = "INCOMPLETE"
     return {"execution_id": state["execution_id"], "revision": state["revision"], "status": terminal,
-            "objective": state["objective"], "tasks": {k: v["status"] for k, v in tasks.items()},
-            "blockers": open_blockers, "baseline_errors": state["baseline_errors"]}
+            "continuation": state.get("continuation"), "objective": state["objective"],
+            "tasks": task_statuses, "blockers": open_blockers,
+            "open_or_unverified_defects": [
+                item["id"] for item in state["defects"]
+                if item.get("status") != "RESOLVED_VERIFIED"
+                or not evidence_matches(root, item.get("verification") or {})
+            ],
+            "baseline_errors": state["baseline_errors"]}
 
 
 def main(argv=None):
