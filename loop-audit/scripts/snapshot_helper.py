@@ -37,7 +37,7 @@ def reject_symlink_components(root, path, label):
     for part in relative.parts:
         current = current / part
         if current.is_symlink():
-            raise ValueError(f"{label} path cannot traverse symlinks")
+            raise ValueError(f"{label} is a symlink or traverses symlinks")
     return current
 
 
