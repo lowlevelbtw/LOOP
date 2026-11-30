@@ -639,6 +639,32 @@ class EngineCase(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "continuation is CYCLE_LIMIT_REACHED"):
             self.run_write(key="blocked-after-cycle-cap")
 
+    def test_resume_inventory_errors_prevent_completed_status(self):
+        self.plan()
+        self.run_write()
+        self.verify_write()
+        engine.complete_task(self.root, "write")
+        engine.record_check(
+            self.root, "objective", "OBJ-A1", "PASSED",
+            "Re-read the final persisted deliverable", "artifact.txt"
+        )
+        self.assertEqual(engine.status(self.root)["status"], "COMPLETED")
+
+        blocked = self.root / "restricted"
+
+        def walk_with_error(path, topdown=True, followlinks=False, onerror=None):
+            if onerror is not None:
+                onerror(PermissionError(13, "permission denied", str(blocked)))
+            return iter(())
+
+        with patch.object(engine.os, "walk", side_effect=walk_with_error):
+            report = engine.resume(self.root)
+
+        self.assertEqual(report["inventory_errors"], ["restricted: PermissionError"])
+        status = engine.status(self.root)
+        self.assertEqual(status["status"], "INCOMPLETE")
+        self.assertEqual(status["inventory_errors"], ["restricted: PermissionError"])
+
     def test_inventory_reports_walk_permission_errors(self):
         blocked = self.root / "restricted"
 
