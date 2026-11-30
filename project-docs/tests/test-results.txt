@@ -24,11 +24,23 @@
 
 These results verify the local Python execution controller and its behavioral tests only. They do not establish native host invocation, agent-dispatch availability, or host-specific persistence. No release or merge is implied.
 
-## Follow-on audit changes — validation pending
+## Full repository audit — current branch validation
 
-- **Revision scope:** execution-engine hardening after the recorded 2026-11-29 run.
-- **Engine test suite:** 44 tests are now defined, including the new evidence-integrity, dependency-invalidation, plan-merging, recovery, stop-state, symlink, and argv cases.
-- **Execution result:** NOT RUN in this revision. The earlier 34-test transcript above predates these source and test changes and must not be used as evidence for this revision.
-- **Helper suite and checksum manifest:** NOT RUN against this revision.
-- **Live host tests:** NOT RUN.
+- **Date:** 2026-11-30 UTC.
+- **Branch:** \`execution-engine-v0.1\`.
+- **Environment:** GitHub Actions \`ubuntu-latest\`, Python 3.13.18, x86_64.
+- **Root discovery:** \`python -m unittest discover -v\` — **83 passed, 0 failed** (53 execution-engine tests and 30 helper tests).
+- **Explicit helper run:** \`python project-docs/tests/test_helpers.py -v\` — **30 passed, 0 failed**.
+- **Compilation:** \`py_compile\` passed for \`engine.py\`, \`snapshot_helper.py\`, \`validate_gate.py\`, \`test_engine.py\`, and \`test_helpers.py\`.
+- **CLI checks:** help passed for all 18 engine subcommands and for the validator, snapshot helper, and both snapshot subcommands.
+- **Invalid completion fixture:** correctly rejected with exit code 2 and a JSON validation report.
+- **Integrity:** \`sha256sum -c project-docs/integrity/SHA256SUMS\` passed for all 23 manifest entries on the validated branch revision.
+- **Workflow:** \`.github/workflows/branch-audit-validation.yml\` runs these checks on pushes to \`main\` and \`execution-engine-v0.1\`, and supports manual dispatch.
 
+## Host compatibility
+
+- **Claude Code:** NOT RUN.
+- **Gemini CLI:** NOT RUN.
+- **Codex CLI:** NOT RUN.
+
+The checks above validate the Python controller and helper behavior on GitHub Actions. They do not prove native host invocation, agent-dispatch availability, user-approval authentication, or OS sandboxing. The approval ledger is caller-attested, and local commands execute with the host user's privileges. No release or merge is implied.
