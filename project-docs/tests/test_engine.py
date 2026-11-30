@@ -245,8 +245,10 @@ class EngineCase(unittest.TestCase):
         engine.record_check(self.root, "write", "write-A1", "FAILED", "Observed wrong content.", "artifact.txt")
         task = engine.load_state(self.root)["tasks"]["write"]
         self.assertEqual(task["status"], "VERIFICATION_FAILED")
+        changed_command = self.python_command("print('again')")
+        self.approve_command("write", changed_command)
         with self.assertRaises(ValueError):
-            engine.run_task(self.root, "write", self.python_command("print('again')"), True, 5, "dup", True, True, "test-fixture-user-authorization")
+            engine.run_task(self.root, "write", changed_command, True, 5, "dup", True, True, "test-fixture-user-authorization")
         engine.reopen_task(self.root, "write", "The output comparison exposed a bad payload.", "artifact.txt contains bad output")
         self.assertEqual(engine.load_state(self.root)["tasks"]["write"]["status"], "READY")
 
@@ -413,7 +415,10 @@ class EngineCase(unittest.TestCase):
         result = call("plan", str(plan))
         self.assertEqual(result.returncode, 0, result.stderr)
         cli_command = [sys.executable, "-c", "from pathlib import Path; Path('result.txt').write_text('ok')"]
-        fingerprint = engine.argv_fingerprint(cli_command)
+        fingerprint_result = call("fingerprint", "--", *cli_command)
+        self.assertEqual(fingerprint_result.returncode, 0, fingerprint_result.stderr)
+        fingerprint = json.loads(fingerprint_result.stdout)["result"]["command_fingerprint"]
+        self.assertEqual(fingerprint, engine.argv_fingerprint(cli_command))
         approval = call("approve", "--action", "EXECUTE_LOCAL_COMMAND", "--scope", "task:cli",
                         "--approval-reference", "test-fixture-cli-approval",
                         "--command-fingerprint", fingerprint)
@@ -488,9 +493,11 @@ class EngineCase(unittest.TestCase):
             )
         engine.reopen_task(self.root, "write", "The first command failed before producing the expected file",
                            "Exit code 5; reviewed the failed command output")
+        corrected_approval = "approved-after-diagnosis"
+        self.approve_command("write", repaired_command, corrected_approval)
         repaired = engine.run_task(
             self.root, "write", repaired_command, True, 5,
-            "changed-after-diagnosis", approval_reference="test-fixture-user-authorization"
+            "changed-after-diagnosis", approval_reference=corrected_approval
         )
         self.assertEqual(repaired["status"], "SUCCEEDED")
         self.assertEqual(engine.load_state(self.root)["tasks"]["write"]["attempts"], 2)
@@ -935,6 +942,24 @@ class EngineCase(unittest.TestCase):
         state_path.write_text(json.dumps(data), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "reconciliation record is invalid"):
             engine.load_state(self.root)
+
+
+    def test_local_execution_approval_is_bound_to_exact_argv(self):
+        self.plan()
+        approved_command = self.python_command("print('approved command')")
+        self.approve_command("write", approved_command)
+        changed_command = self.python_command("print('different command')")
+        with self.assertRaisesRegex(PermissionError, "exact argv fingerprint"):
+            engine.run_task(
+                self.root, "write", changed_command, True, 5, "unapproved-command",
+                approval_reference="test-fixture-user-authorization"
+            )
+        self.approve_command("write", changed_command)
+        result = engine.run_task(
+            self.root, "write", changed_command, True, 5, "fresh-command-approval",
+            approval_reference="test-fixture-user-authorization"
+        )
+        self.assertEqual(result["status"], "SUCCEEDED")
 
 
 if __name__ == "__main__":
