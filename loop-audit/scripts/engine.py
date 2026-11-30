@@ -285,8 +285,37 @@ def init(root, objective, criteria):
     return state
 
 
+def safe_plan_path(root, value):
+    """Resolve a plan file inside the selected workspace, allowing .loop/plan.json."""
+    if not isinstance(value, (str, os.PathLike)):
+        raise ValueError("plan path must be a workspace-relative or in-workspace absolute path")
+    raw = os.fspath(value)
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError("plan path is required")
+    candidate = Path(raw)
+    if not candidate.parts or any(part == ".." for part in candidate.parts):
+        raise ValueError("plan path cannot escape the workspace")
+    relative = candidate.relative_to(root) if candidate.is_absolute() else candidate
+    if not relative.parts:
+        raise ValueError("plan path must identify a file")
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError("plan path cannot traverse symlinks")
+    resolved = current.resolve(strict=True)
+    try:
+        resolved.relative_to(root)
+    except ValueError as exc:
+        raise ValueError("plan path escapes the workspace") from exc
+    if not resolved.is_file():
+        raise ValueError("plan path must be an existing regular file")
+    return resolved
+
+
 def add_plan(root, plan_path):
-    data = json.loads(Path(plan_path).read_text(encoding="utf-8"))
+    plan_file = safe_plan_path(root, plan_path)
+    data = json.loads(plan_file.read_text(encoding="utf-8"))
     specs = data.get("tasks") if isinstance(data, dict) else None
     if not isinstance(specs, list) or not specs or len(specs) > MAX_TASKS:
         raise ValueError(f"plan must contain 1..{MAX_TASKS} tasks in a 'tasks' array")
