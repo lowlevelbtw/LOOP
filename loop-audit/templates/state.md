@@ -1,6 +1,6 @@
 # LOOP session state
 
-Use this file only for substantial or multi-cycle reviews. Store it at `.loop/state.md`; never replace unrelated state. Reconcile it with the current workspace before resuming.
+This is a human-readable review worksheet for manual fallback only when the host cannot run LOOP's Python controller. Copy it to a review-specific file outside `.loop/` (for example, `loop-review-notes.md`). Never store it as `.loop/state.md`, never treat it as the execution task registry, and do not claim controller persistence or CLI enforcement from this worksheet. When the controller is available, use `.loop/state.json` as the sole authoritative execution state and use `templates/final-report.md` for the review report.
 
 ## Session
 
