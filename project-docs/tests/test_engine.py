@@ -856,5 +856,47 @@ class EngineCase(unittest.TestCase):
             engine.load_state(self.root)
 
 
+    def test_stale_reconciliation_proof_can_be_replaced_after_fresh_review(self):
+        self.run_uncertain()
+        (self.root / "artifact.txt").write_text("the effect is present", encoding="utf-8")
+        proof = self.root / "reconciliation.txt"
+        proof.write_text("First inspection: effect present.", encoding="utf-8")
+        engine.reconcile_uncertain_task(
+            self.root, "write", "APPLIED", "First inspection found the effect.",
+            "reconciliation.txt"
+        )
+        proof.write_text("Second inspection: effect independently reconfirmed.", encoding="utf-8")
+        self.assertEqual(engine.status(self.root)["tasks"]["write"], "RUN_UNCERTAIN")
+        result = engine.reconcile_uncertain_task(
+            self.root, "write", "APPLIED", "Fresh inspection reconfirmed the effect.",
+            "reconciliation.txt"
+        )
+        self.assertEqual(result["tasks"]["write"]["status"], "SUCCEEDED")
+        self.assertEqual(result["executions"][-1]["status"], "SUCCEEDED")
+        engine.mark_work(self.root, "write", "Registered the observed output", "artifact.txt")
+        engine.record_check(self.root, "write", "write-A1", "PASSED",
+                            "Re-read the observed output.", "artifact.txt")
+        engine.complete_task(self.root, "write")
+
+    def test_resume_reports_already_uncertain_tasks(self):
+        self.run_uncertain()
+        result = engine.resume(self.root)
+        self.assertEqual(result["uncertain_tasks"], ["write"])
+        self.assertEqual(engine.load_state(self.root)["continuation"], "RECONCILED_WITH_UNCERTAINTY")
+
+    def test_load_state_rejects_malformed_uncertain_reconciliation_record(self):
+        self.run_uncertain()
+        (self.root / "reconciliation.txt").write_text("proof", encoding="utf-8")
+        engine.reconcile_uncertain_task(
+            self.root, "write", "APPLIED", "Effect confirmed.", "reconciliation.txt"
+        )
+        state_path = self.root / ".loop" / "state.json"
+        data = json.loads(state_path.read_text(encoding="utf-8"))
+        data["tasks"]["write"]["uncertain_reconciliation"]["outcome"] = []
+        state_path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "reconciliation record is invalid"):
+            engine.load_state(self.root)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
