@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Agent%20Skills-open%20format-6c63ff?style=flat-square" alt="Agent Skills format">
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License">
   <img src="https://img.shields.io/badge/Python%20helpers-3.8%2B-3776AB?style=flat-square" alt="Python 3.8 or later">
-  <img src="https://img.shields.io/badge/engine%20tests-34%2F34-success?style=flat-square" alt="34 of 34 local execution engine tests passed">
+  <img src="https://img.shields.io/badge/engine%20tests-53%2F53-success?style=flat-square" alt="53 of 53 execution engine tests passed">
 </p>
 
 <div align="center">
@@ -161,7 +161,7 @@ python3 loop-audit/scripts/snapshot_helper.py --help
 sha256sum -c project-docs/integrity/SHA256SUMS
 ```
 
-**Audit status:** the current branch now defines 44 engine behavioral tests after adding regression cases for task evidence, dependency invalidation, plan merging, recovery, and stop conditions. These latest engine changes have **not yet been executed in a local runtime**. The previously recorded 34-test engine run and 27-test helper run predate these changes and are not evidence for the current branch. The checksum manifest lives under `project-docs/integrity/`.
+**Audit status:** the branch now defines 53 execution-engine tests and 30 helper tests (83 total). The latest branch CI run executed all 83 tests successfully, then ran the helper suite independently (30 passed), compiled all scripts/tests, checked every engine subcommand and helper CLI, rejected the invalid completion fixture with exit code 2, and verified the integrity manifest after its latest refresh. Live Claude Code, Gemini CLI, and Codex CLI tests remain **NOT RUN**. The checksum manifest lives under `project-docs/integrity/`.
 
 ## Compatibility
 
