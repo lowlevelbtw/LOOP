@@ -890,6 +890,7 @@ def cancel(root, task_id=None):
             state["continuation"] = "CANCELLED"
             if "continuation_before_blocked" in state:
                 state["continuation_before_blocked"] = "CANCELLED"
+        refresh_ready(state)
         state["checkpoints"].append({"at": utc_now(), "event": "TASK_CANCELLED" if task_id else "CANCELLATION_RECORDED", "task_id": task_id})
     return mutate(root, change)
 
@@ -1043,9 +1044,9 @@ def status(root):
     terminal = "COMPLETED" if all_done and all_criteria and no_open_defects and not open_blockers and not state["baseline_errors"] else "INCOMPLETE"
     if state.get("continuation") == "CANCELLED":
         terminal = "CANCELLED"
-    if open_blockers or state.get("continuation") == "BLOCKED":
+    elif open_blockers or state.get("continuation") == "BLOCKED":
         terminal = "BLOCKED"
-    if state.get("continuation") in {"STAGNATED", "CYCLE_LIMIT_REACHED"}:
+    elif state.get("continuation") in {"STAGNATED", "CYCLE_LIMIT_REACHED"}:
         terminal = "INCOMPLETE"
     return {"execution_id": state["execution_id"], "revision": state["revision"], "status": terminal,
             "continuation": state.get("continuation"), "objective": state["objective"],
