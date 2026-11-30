@@ -351,6 +351,11 @@ def validate_state_shape(state):
                 for key in ("description", "path", "sha256")
             ) or not re.fullmatch(r"[0-9a-f]{64}", proof["sha256"]):
                 raise ValueError("malformed LOOP state: resolved blocker proof is invalid")
+    has_open_blocker = any(item["status"] == "OPEN" for item in state["blockers"])
+    if has_open_blocker != (state["continuation"] == "BLOCKED"):
+        raise ValueError(
+            "malformed LOOP state: continuation must be BLOCKED exactly when an open blocker exists"
+        )
 
     defect_statuses = {"OPEN", "RESOLVED_VERIFIED"}
     for defect in state["defects"]:
@@ -420,6 +425,7 @@ def mutate(root, change):
     with state_lock(root):
         state = load_state(root)
         change(state)
+        validate_state_shape(state)
         state["revision"] += 1
         state["updated_utc"] = utc_now()
         atomic_json(loop_dir(root) / "state.json", state)
@@ -1372,7 +1378,8 @@ def resolve_blocker(root, blocker_id, resolution, evidence_path):
             raise ValueError("only OPEN blockers can be resolved")
         item.update({"status": "RESOLVED", "resolution": proof})
         if not any(x.get("status") == "OPEN" for x in state["blockers"]):
-            if state.get("continuation") == "BLOCKED":
+            previous = state.get("continuation", "READY")
+            if previous == "BLOCKED":
                 previous = state.pop("continuation_before_blocked", "READY")
             state["continuation"] = previous if previous in {"CANCELLED", "STAGNATED", "CYCLE_LIMIT_REACHED", "RECONCILED_WITH_UNCERTAINTY"} else "READY"
         state["checkpoints"].append({"at": utc_now(), "event": "BLOCKER_RESOLVED", "blocker_id": blocker_id})
