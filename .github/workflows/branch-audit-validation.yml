@@ -47,5 +47,8 @@ jobs:
           code=$?
           set -e
           test "$code" -eq 2
+      - name: Show SHA256 values for recently edited files
+        run: |
+          sha256sum README.md loop-audit/scripts/engine.py project-docs/README.md project-docs/tests/test_engine.py project-docs/__init__.py project-docs/tests/__init__.py
       - name: Verify repository integrity manifest
         run: sha256sum -c project-docs/integrity/SHA256SUMS
