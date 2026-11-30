@@ -817,5 +817,44 @@ class EngineCase(unittest.TestCase):
         self.assertEqual(engine.load_state(self.root)["tasks"]["write"]["status"], "RUN_UNCERTAIN")
 
 
+    def test_load_state_rejects_empty_global_acceptance_criteria(self):
+        state_path = self.root / ".loop" / "state.json"
+        data = json.loads(state_path.read_text(encoding="utf-8"))
+        data["acceptance_criteria"] = []
+        state_path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "global acceptance criteria cannot be empty"):
+            engine.load_state(self.root)
+
+    def test_load_state_rejects_unknown_blocker_status(self):
+        engine.record_blocker(self.root, "Permission is missing", "Obtain permission")
+        state_path = self.root / ".loop" / "state.json"
+        data = json.loads(state_path.read_text(encoding="utf-8"))
+        data["blockers"][0]["status"] = "CLOSED"
+        state_path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "blocker record is invalid"):
+            engine.load_state(self.root)
+
+    def test_load_state_rejects_malformed_blocked_continuation_overlay(self):
+        engine.record_blocker(self.root, "Permission is missing", "Obtain permission")
+        state_path = self.root / ".loop" / "state.json"
+        data = json.loads(state_path.read_text(encoding="utf-8"))
+        data["continuation_before_blocked"] = []
+        state_path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "continuation_before_blocked is invalid"):
+            engine.load_state(self.root)
+
+    def test_load_state_rejects_task_order_that_disagrees_with_graph(self):
+        self.plan([
+            {"id": "a", "objective": "First", "depends_on": [], "acceptance": ["A"]},
+            {"id": "b", "objective": "Second", "depends_on": ["a"], "acceptance": ["B"]},
+        ])
+        state_path = self.root / ".loop" / "state.json"
+        data = json.loads(state_path.read_text(encoding="utf-8"))
+        data["task_order"] = ["b", "a"]
+        state_path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "task_order does not match"):
+            engine.load_state(self.root)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
