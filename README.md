@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Agent%20Skills-open%20format-6c63ff?style=flat-square" alt="Agent Skills format">
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License">
   <img src="https://img.shields.io/badge/Python%20helpers-3.8%2B-3776AB?style=flat-square" alt="Python 3.8 or later">
-  <img src="https://img.shields.io/badge/engine%20tests-67%2F67-success?style=flat-square" alt="67 of 67 execution engine tests passed">
+  <img src="https://img.shields.io/badge/engine%20tests-69%2F69-success?style=flat-square" alt="69 of 69 execution engine tests passed">
 </p>
 
 <div align="center">
@@ -161,7 +161,7 @@ python3 loop-audit/scripts/snapshot_helper.py --help
 sha256sum -c project-docs/integrity/SHA256SUMS
 ```
 
-**Audit status:** the branch currently has 67 execution-engine tests and 36 helper tests (103 total). The validation workflow covers both suites, compilation, every engine subcommand, helper CLI usage, rejection of an invalid completion fixture, and the SHA256 integrity manifest. Live Claude Code, Gemini CLI, and Codex CLI tests remain **NOT RUN**. Check the repository's Actions tab for the latest run result. The checksum manifest lives under `project-docs/integrity/`.
+**Audit status:** the branch currently has 69 execution-engine tests and 36 helper tests (105 total). The validation workflow covers both suites, compilation, every engine subcommand, helper CLI usage, rejection of an invalid completion fixture, and the SHA256 integrity manifest. Live Claude Code, Gemini CLI, and Codex CLI tests remain **NOT RUN**. Check the repository's Actions tab for the latest run result. The checksum manifest lives under `project-docs/integrity/`.
 
 ## Compatibility
 
