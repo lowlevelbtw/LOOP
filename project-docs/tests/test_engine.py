@@ -410,12 +410,13 @@ class EngineCase(unittest.TestCase):
         self.assertEqual(merged["tasks"]["review"]["status"], "PENDING")
         self.assertEqual(merged["task_order"], ["write", "review"])
 
+        self.run_write()
         path = self.root / "plan-change.json"
         path.write_text(json.dumps({"tasks": [
             {"id": "write", "objective": "Changed objective", "depends_on": [],
              "acceptance": ["different criterion"]}
         ]}), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "task plan already exists|immutable"):
+        with self.assertRaisesRegex(ValueError, "has started|immutable"):
             engine.add_plan(self.root, path)
 
     def test_plan_merge_validates_cycles_across_existing_and_new_tasks(self):
