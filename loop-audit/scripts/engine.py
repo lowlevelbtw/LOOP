@@ -1152,7 +1152,9 @@ def status(root):
         task = tasks[task_id]
         deps_valid = all(task_statuses[dep] == "COMPLETED" for dep in task["depends_on"])
         if task_statuses[task_id] == "COMPLETED":
-            if not deps_valid or not task_completion_evidence_valid(root, task):
+            if not deps_valid:
+                task_statuses[task_id] = "PENDING"
+            elif not task_completion_evidence_valid(root, task):
                 task_statuses[task_id] = "AWAITING_VERIFICATION"
         elif task_statuses[task_id] in {"PENDING", "READY", "SUCCEEDED", "VERIFIED",
                                         "AWAITING_VERIFICATION", "VERIFICATION_FAILED", "FAILED"}:
