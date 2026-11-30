@@ -570,6 +570,8 @@ class EngineCase(unittest.TestCase):
         self.plan()
         engine.cancel(self.root)
         blocker = engine.record_blocker(self.root, "An external dependency is unresolved", "Wait for the dependency")
+        for _ in range(3):
+            engine.observe(self.root)
         proof = self.root / "blocker-resolution.txt"
         proof.write_text("Dependency resolution was confirmed", encoding="utf-8")
         engine.resolve_blocker(self.root, blocker["record"]["id"], "Dependency resolved", "blocker-resolution.txt")
