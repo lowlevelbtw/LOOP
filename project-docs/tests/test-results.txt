@@ -27,20 +27,22 @@ These results verify the local Python execution controller and its behavioral te
 ## Full repository audit — current branch validation
 
 - **Date:** 2026-11-30 UTC.
-- **Branch:** \`execution-engine-v0.1\`.
-- **Environment:** GitHub Actions \`ubuntu-latest\`, Python 3.13.18, x86_64.
-- **Root discovery:** \`python -m unittest discover -v\` — **83 passed, 0 failed** (53 execution-engine tests and 30 helper tests).
-- **Explicit helper run:** \`python project-docs/tests/test_helpers.py -v\` — **30 passed, 0 failed**.
-- **Compilation:** \`py_compile\` passed for \`engine.py\`, \`snapshot_helper.py\`, \`validate_gate.py\`, \`test_engine.py\`, and \`test_helpers.py\`.
-- **CLI checks:** help passed for all 18 engine subcommands and for the validator, snapshot helper, and both snapshot subcommands.
+- **Branch:** `execution-engine-v0.1`.
+- **Validated source revision:** `b8756ea3eae92da4bfad473adf2f78cc88502e34`.
+- **Workflow run:** [GitHub Actions #85](https://github.com/lowlevelbtw/LOOP/actions/runs/46370100064).
+- **Environment:** GitHub Actions `ubuntu-latest`, Python 3.13.18, x86_64.
+- **Root discovery:** `python -m unittest discover -v` — **103 passed, 0 failed** (67 execution-engine tests and 36 helper tests).
+- **Explicit helper run:** `python project-docs/tests/test_helpers.py -v` — **36 passed, 0 failed**.
+- **Compilation:** `py_compile` passed for `engine.py`, `snapshot_helper.py`, `validate_gate.py`, `test_engine.py`, and `test_helpers.py`.
+- **CLI checks:** help passed for all 19 engine subcommands and for the validator, snapshot helper, and both snapshot subcommands.
 - **Invalid completion fixture:** correctly rejected with exit code 2 and a JSON validation report.
-- **Integrity:** \`sha256sum -c project-docs/integrity/SHA256SUMS\` passed for all 23 manifest entries on the validated branch revision.
-- **Workflow:** \`.github/workflows/branch-audit-validation.yml\` runs these checks on pushes to \`main\` and \`execution-engine-v0.1\`, and supports manual dispatch.
+- **Integrity:** run #85 reached the final checksum step and found stale entries for the just-updated engine and test files. The manifest was refreshed in a subsequent commit; the follow-up workflow run is the authoritative verification of the updated manifest.
+- **Scope limitation:** the workflow runs on Ubuntu with Python 3.13.18. Windows/macOS execution and native Claude Code, Gemini CLI, and Codex CLI integration remain **NOT RUN**.
+
+These checks verify the Python controller and helper suites on GitHub Actions. They do not prove native host invocation, agent-dispatch availability, user-approval authentication, or OS sandboxing. The approval ledger is caller-attested, and local commands execute with the host user's privileges. No release or merge is implied.
 
 ## Host compatibility
 
 - **Claude Code:** NOT RUN.
 - **Gemini CLI:** NOT RUN.
 - **Codex CLI:** NOT RUN.
-
-The checks above validate the Python controller and helper behavior on GitHub Actions. They do not prove native host invocation, agent-dispatch availability, user-approval authentication, or OS sandboxing. The approval ledger is caller-attested, and local commands execute with the host user's privileges. No release or merge is implied.
