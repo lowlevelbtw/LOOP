@@ -352,9 +352,20 @@ def validate_state_shape(state):
             ) or not re.fullmatch(r"[0-9a-f]{64}", proof["sha256"]):
                 raise ValueError("malformed LOOP state: resolved blocker proof is invalid")
     has_open_blocker = any(item["status"] == "OPEN" for item in state["blockers"])
-    if has_open_blocker != (state["continuation"] == "BLOCKED"):
+    if has_open_blocker and not (
+        state["continuation"] == "BLOCKED"
+        or (
+            state["continuation"] == "CANCELLED"
+            and state.get("continuation_before_blocked") == "CANCELLED"
+        )
+    ):
         raise ValueError(
-            "malformed LOOP state: continuation must be BLOCKED exactly when an open blocker exists"
+            "malformed LOOP state: an open blocker requires BLOCKED continuation "
+            "or a preserved whole-execution cancellation"
+        )
+    if not has_open_blocker and state["continuation"] == "BLOCKED":
+        raise ValueError(
+            "malformed LOOP state: BLOCKED continuation requires an open blocker"
         )
 
     defect_statuses = {"OPEN", "RESOLVED_VERIFIED"}
