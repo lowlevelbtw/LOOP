@@ -46,3 +46,10 @@ Live validation on Claude Code, Gemini CLI, and Codex CLI remains unverified.
 - Hardened direct validator API input to reject non-object values cleanly.
 - Updated the baseline test records, invalid fixture, review framework, and report templates to match the stricter schema.
 
+## Uncertain execution reconciliation
+
+- Added \`reconcile-uncertain\` with explicit \`APPLIED\` / \`NOT_APPLIED\` outcomes, requiring a persisted proof file and reviewer reason.
+- A reconciled applied result proceeds through persisted work-product registration and normal acceptance checks; a not-applied result enables only the existing confirmed retry or a diagnosed reopen.
+- Reconciliation proofs are hash-bound. Changed proofs return the task and execution receipt to \`RUN_UNCERTAIN\`; downstream tasks remain blocked.
+- Resume now reports already-uncertain tasks, and state validation checks reconciliation records and execution receipts.
+
