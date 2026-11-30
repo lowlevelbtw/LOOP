@@ -871,9 +871,9 @@ def reopen_task(root, task_id, reason, evidence):
         raise ValueError("reopening requires a diagnosis and evidence")
     def change(state):
         task = state["tasks"].get(task_id)
-        allowed = {"FAILED", "VERIFICATION_FAILED", "AWAITING_VERIFICATION", "VERIFIED"}
+        allowed = {"FAILED", "VERIFICATION_FAILED", "AWAITING_VERIFICATION", "VERIFIED", "COMPLETED"}
         if not task or task["status"] not in allowed:
-            raise ValueError("only FAILED, VERIFICATION_FAILED, AWAITING_VERIFICATION, or legacy VERIFIED tasks can be reopened; RUN_UNCERTAIN requires manual reconciliation")
+            raise ValueError("only FAILED, VERIFICATION_FAILED, AWAITING_VERIFICATION, VERIFIED, or COMPLETED tasks can be reopened; RUN_UNCERTAIN requires manual reconciliation")
         ready = all(state["tasks"][dep]["status"] == "COMPLETED" for dep in task["depends_on"])
         task["status"] = "READY" if ready else "PENDING"
         task["reopened_reason"] = {"reason": reason.strip(), "evidence": evidence.strip(), "at": utc_now()}
