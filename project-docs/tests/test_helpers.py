@@ -445,6 +445,34 @@ class SnapshotTests(unittest.TestCase):
             self.assertFalse(target.exists())
             self.assertEqual(source.read_text(encoding="utf-8"), "edited")
 
+    def test_restore_requires_manifest_and_backup_from_same_snapshot(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            workspace = Path(temp_dir)
+            source = workspace / "artifact.txt"
+            source.write_text("before A", encoding="utf-8")
+            manifest_a, manifest_path_a = self.create_backup(workspace)
+            source.write_text("before B", encoding="utf-8")
+            manifest_b, manifest_path_b = self.create_backup(workspace)
+            source.write_text("edited", encoding="utf-8")
+
+            # An otherwise valid manifest copied outside .loop/backups is not trusted.
+            copied_manifest = workspace / "manifest-copy.json"
+            copied_manifest.write_text(manifest_path_a.read_text(encoding="utf-8"), encoding="utf-8")
+            current_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+            with self.assertRaisesRegex(ValueError, "manifest is missing or outside"):
+                SNAPSHOT.restore(copied_manifest, current_hash)
+
+            # A manifest cannot redirect its payload to a different snapshot directory.
+            data = json.loads(manifest_path_a.read_text(encoding="utf-8"))
+            data["backup"] = manifest_b["backup"]
+            data["backup_sha256"] = manifest_b["backup_sha256"]
+            manifest_path_a.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "same snapshot directory"):
+                SNAPSHOT.restore(manifest_path_a, current_hash)
+
+            self.assertEqual(source.read_text(encoding="utf-8"), "edited")
+            self.assertTrue(Path(manifest_b["backup"]).is_file())
+
     def test_restore_refuses_backup_outside_workspace(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             parent = Path(temp_dir)
