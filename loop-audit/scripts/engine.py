@@ -455,7 +455,7 @@ def run_task(root, task_id, argv, allow_execution, timeout, idempotency_key, ret
             for item in state["approvals"]
         )
         if not approved:
-            raise PermissionError("no recorded user approval matches this task and approval reference")
+            raise PermissionError("no caller-attested approval receipt matches this task and reference; the host must authenticate user consent")
         if any(x.get("idempotency_key") == idempotency_key for x in state["executions"]):
             raise ValueError("idempotency key has already been used")
         if task["status"] == "RUN_UNCERTAIN":
@@ -845,9 +845,9 @@ def reopen_task(root, task_id, reason, evidence):
         raise ValueError("reopening requires a diagnosis and evidence")
     def change(state):
         task = state["tasks"].get(task_id)
-        allowed = {"FAILED", "VERIFICATION_FAILED", "AWAITING_VERIFICATION"}
+        allowed = {"FAILED", "VERIFICATION_FAILED", "AWAITING_VERIFICATION", "VERIFIED"}
         if not task or task["status"] not in allowed:
-            raise ValueError("only FAILED, VERIFICATION_FAILED, or AWAITING_VERIFICATION tasks can be reopened; RUN_UNCERTAIN requires manual reconciliation")
+            raise ValueError("only FAILED, VERIFICATION_FAILED, AWAITING_VERIFICATION, or legacy VERIFIED tasks can be reopened; RUN_UNCERTAIN requires manual reconciliation")
         ready = all(state["tasks"][dep]["status"] == "COMPLETED" for dep in task["depends_on"])
         task["status"] = "READY" if ready else "PENDING"
         task["reopened_reason"] = {"reason": reason.strip(), "evidence": evidence.strip(), "at": utc_now()}
