@@ -339,7 +339,7 @@ class EngineCase(unittest.TestCase):
         self.assertEqual(state["approvals"][-1]["scope"], "test fixture only")
 
     def test_stagnation_and_iteration_limits_stop_unproductive_cycles(self):
-        for _ in range(3):
+        for _ in range(4):
             engine.observe(self.root)
         state = engine.load_state(self.root)
         self.assertEqual(state["continuation"], "STAGNATED")
