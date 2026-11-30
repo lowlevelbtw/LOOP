@@ -488,5 +488,23 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual(source.read_text(encoding="utf-8"), "edited")
 
 
+    def test_restore_hash_inputs_are_validated_and_case_normalized(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            workspace = Path(temp_dir)
+            source = workspace / "artifact.txt"
+            source.write_text("before", encoding="utf-8")
+            manifest, manifest_path = self.create_backup(workspace)
+            source.write_text("edited", encoding="utf-8")
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            data["original_sha256"] = data["original_sha256"].upper()
+            data["backup_sha256"] = data["backup_sha256"].upper()
+            manifest_path.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "64-character hexadecimal"):
+                SNAPSHOT.restore(manifest_path, "not-a-digest")
+            current_hash = hashlib.sha256(source.read_bytes()).hexdigest().upper()
+            SNAPSHOT.restore(manifest_path, current_hash)
+            self.assertEqual(source.read_text(encoding="utf-8"), "before")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
