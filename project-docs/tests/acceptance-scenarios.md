@@ -85,3 +85,8 @@ Record each result as `PASSED`, `FAILED`, `NOT RUN`, or `INCONCLUSIVE`, with the
 75. **Symlink traversal:** reject an evidence file reached through an intermediate symlink, including a symlink that points back inside the workspace.
 76. **Argument validation:** reject empty program names, non-string argv entries, embedded NUL bytes, and blank idempotency keys before changing task state.
 
+77. **Scoped cancellation:** cancel one task in a two-task independent plan; confirm the selected task is \`CANCELLED\`, the other remains \`READY\`, and the independent task can execute.
+78. **Reopen cascade:** complete a two-task dependency chain, reopen the parent, and confirm the completed child is immediately reset to \`PENDING\` with its work and acceptance evidence cleared; after the parent completes again, the child becomes \`READY\`, not \`COMPLETED\`.
+79. **Sticky cancellation under blocker:** cancel the whole execution, add and resolve a blocker, and confirm the execution remains \`CANCELLED\`.
+80. **Sticky stagnation under blocker:** reach \`STAGNATED\`, add and resolve a blocker, and confirm the continuation remains \`STAGNATED\`.
+
