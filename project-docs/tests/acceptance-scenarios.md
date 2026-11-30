@@ -106,3 +106,9 @@ Record each result as `PASSED`, `FAILED`, `NOT RUN`, or `INCONCLUSIVE`, with the
 92. **Uncertain resume reporting:** confirm \`resume\` reports already-\`RUN_UNCERTAIN\` tasks, not only tasks newly interrupted during that resume.
 93. **Uncertain state schema:** reject malformed reconciliation outcomes and uncertain task records without a corresponding uncertain execution receipt.
 
+94. **Symlink inventory:** baseline symlinked directories and files without following them; record link targets and detect target changes.
+95. **Inventory permission errors:** simulate an inaccessible directory during os.walk; report the error, persist it on resume/observe, and refuse COMPLETED until a clean refresh.
+96. **Snapshot manifest scope:** reject a manifest outside .loop/backups/<snapshot>/manifest.json and reject a payload redirected to a different snapshot directory.
+97. **Sticky cancellation on resume:** cancel the whole execution while a blocker is open, run resume, and confirm the terminal status remains CANCELLED until the blocker is resolved.
+98. **State transition validation:** attempt malformed task/receipt and blocker/continuation transitions; confirm the mutation is rejected without changing the persisted revision or state.
+99. **Inventory error completion gate:** establish valid task/objective evidence, simulate a filesystem walk error on resume, and confirm status becomes INCOMPLETE with the latest error exposed.
