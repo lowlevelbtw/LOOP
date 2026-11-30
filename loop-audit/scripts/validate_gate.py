@@ -87,6 +87,10 @@ def validate(record):
             errors.append("COMPLETED requires at least one scope area")
         if not checks:
             errors.append("COMPLETED requires at least one acceptance check")
+        if areas and not any(isinstance(area, dict) and area.get("material") is True for area in areas):
+            errors.append("COMPLETED requires at least one material scope area")
+        if checks and not any(isinstance(check, dict) and check.get("material") is True for check in checks):
+            errors.append("COMPLETED requires at least one material acceptance check")
 
     for index, area in enumerate(areas):
         if not isinstance(area, dict):
