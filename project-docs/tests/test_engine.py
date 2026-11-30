@@ -557,5 +557,41 @@ class EngineCase(unittest.TestCase):
                             approval_reference="test-fixture-user-authorization")
 
 
+    def test_agent_result_validates_metadata_and_rejects_duplicate_invocations(self):
+        self.plan()
+        (self.root / "agent-result.txt").write_text("agent output", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "agent name"):
+            engine.record_agent(self.root, "write", "", "host-call-43", "agent-result.txt")
+        engine.record_agent(self.root, "write", "specialist", "host-call-43", "agent-result.txt")
+        with self.assertRaisesRegex(ValueError, "already been recorded"):
+            engine.record_agent(self.root, "write", "specialist", "host-call-43", "agent-result.txt")
+
+    def test_resolving_blocker_does_not_clear_cancellation(self):
+        self.plan()
+        engine.cancel(self.root)
+        blocker = engine.record_blocker(self.root, "An external dependency is unresolved", "Wait for the dependency")
+        proof = self.root / "blocker-resolution.txt"
+        proof.write_text("Dependency resolution was confirmed", encoding="utf-8")
+        engine.resolve_blocker(self.root, blocker["record"]["id"], "Dependency resolved", "blocker-resolution.txt")
+        state = engine.load_state(self.root)
+        self.assertEqual(state["continuation"], "CANCELLED")
+        self.assertEqual(engine.status(self.root)["status"], "CANCELLED")
+
+    def test_resolving_blocker_preserves_stagnation_stop(self):
+        for _ in range(3):
+            engine.observe(self.root)
+        self.assertEqual(engine.load_state(self.root)["continuation"], "STAGNATED")
+        blocker = engine.record_blocker(self.root, "Required evidence is unavailable", "Wait for evidence")
+        proof = self.root / "stagnation-blocker-resolution.txt"
+        proof.write_text("Evidence is available", encoding="utf-8")
+        engine.resolve_blocker(self.root, blocker["record"]["id"], "Evidence arrived", "stagnation-blocker-resolution.txt")
+        self.assertEqual(engine.load_state(self.root)["continuation"], "STAGNATED")
+        self.assertEqual(engine.status(self.root)["status"], "INCOMPLETE")
+
+    def test_cancel_unknown_task_returns_value_error(self):
+        with self.assertRaisesRegex(ValueError, "unknown task"):
+            engine.cancel(self.root, "does-not-exist")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
