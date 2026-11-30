@@ -1043,7 +1043,7 @@ def resume(root):
                 state["continuation"] = "BLOCKED"
         elif state.get("continuation") == "BLOCKED":
             previous = state.pop("continuation_before_blocked", "RECONCILED")
-            state["continuation"] = previous if previous in {"CANCELLED", "STAGNATED", "CYCLE_LIMIT_REACHED"} else "RECONCILED"
+            state["continuation"] = previous if previous in {"CANCELLED", "STAGNATED", "CYCLE_LIMIT_REACHED", "RECONCILED_WITH_UNCERTAINTY"} else "RECONCILED"
         for defect in state["defects"]:
             verification = defect.get("verification") or {}
             if defect["status"] == "RESOLVED_VERIFIED":
@@ -1278,7 +1278,8 @@ def resolve_blocker(root, blocker_id, resolution, evidence_path):
         item.update({"status": "RESOLVED", "resolution": proof})
         if not any(x.get("status") == "OPEN" for x in state["blockers"]):
             if state.get("continuation") == "BLOCKED":
-                state["continuation"] = state.pop("continuation_before_blocked", "READY")
+                previous = state.pop("continuation_before_blocked", "READY")
+            state["continuation"] = previous if previous in {"CANCELLED", "STAGNATED", "CYCLE_LIMIT_REACHED", "RECONCILED_WITH_UNCERTAINTY"} else "READY"
         state["checkpoints"].append({"at": utc_now(), "event": "BLOCKER_RESOLVED", "blocker_id": blocker_id})
     return mutate(root, change)
 
