@@ -76,6 +76,17 @@ class EngineCase(unittest.TestCase):
             engine.init(baseline_root, "overwrite", ["no"])
         self.assertEqual(engine.load_state(baseline_root)["objective"], "Locate this workspace")
 
+    def test_plan_rejects_task_ids_that_overflow_generated_criterion_ids(self):
+        too_long = "t" * 64
+        with self.assertRaisesRegex(ValueError, "too long to generate valid acceptance criterion IDs"):
+            self.plan([{
+                "id": too_long, "objective": "Long ID", "depends_on": [],
+                "acceptance": ["criterion"]
+            }])
+        state = engine.load_state(self.root)
+        self.assertNotIn(too_long, state["tasks"])
+        self.assertEqual(state["revision"], 0)
+
     def test_plan_builds_dependency_order_and_readiness(self):
         state = self.plan([
             {"id": "b", "objective": "Second", "owner": "agent", "depends_on": ["a"], "acceptance": ["b done"]},
@@ -348,6 +359,27 @@ class EngineCase(unittest.TestCase):
         lock.write_text('{"pid": 1}', encoding="utf-8")
         with self.assertRaisesRegex(RuntimeError, "state is locked"):
             engine.observe(self.root)
+
+    def test_verified_and_completed_states_require_passed_hash_bound_evidence(self):
+        self.plan()
+        self.run_write()
+        engine.mark_work(self.root, "write", "Registered the persisted task output", "artifact.txt")
+        engine.record_check(
+            self.root, "write", "write-A1", "FAILED",
+            "The artifact did not satisfy its acceptance criterion", "artifact.txt"
+        )
+
+        for invalid_status in ("VERIFIED", "COMPLETED"):
+            with self.subTest(status=invalid_status):
+                def promote_without_pass(state):
+                    state["tasks"]["write"]["status"] = invalid_status
+
+                with self.assertRaisesRegex(ValueError, "requires every acceptance criterion to be PASSED"):
+                    engine.mutate(self.root, promote_without_pass)
+                self.assertEqual(
+                    engine.load_state(self.root)["tasks"]["write"]["status"],
+                    "VERIFICATION_FAILED"
+                )
 
     def test_mutate_rejects_invalid_state_transitions_before_persisting(self):
         self.plan()
