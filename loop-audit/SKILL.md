@@ -81,7 +81,7 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
      python3 -m unittest
    ```
 
-   Put `--allow-execution`, `--timeout`, `--idempotency-key`, and `--approval-reference` **before** the task ID. The controller requires a caller-attested record matching the task and reference, in addition to `--allow-execution`. **That record is not authentication:** the CLI cannot prove who supplied the reference or whether the user consented. The host must enforce the real user-approval boundary before allowing either `approve` or `run`; never fabricate a reference or treat the ledger as proof of consent. Use a fresh idempotency key for each authorised attempt. The controller persists stdout/stderr, hashes, return code, duration, argv, attempt, and state transitions.
+   Put `--allow-execution`, `--timeout`, `--idempotency-key`, and `--approval-reference` **before** the task ID. The controller requires a caller-attested record matching the task and reference, in addition to `--allow-execution`. **That record is not authentication:** the CLI cannot prove who supplied the reference or whether the user consented. The host must enforce the real user-approval boundary before allowing either `approve` or `run`; never fabricate a reference or treat the ledger as proof of consent. Use a fresh idempotency key for each authorised attempt. The controller persists stdout/stderr, hashes, return code, duration, argv, attempt, and state transitions. **Execution is not sandboxed:** `shell=False` prevents shell parsing but does not restrict the command's filesystem, process, or network permissions. It runs with the host user's OS privileges and may modify any accessible file, including LOOP's own state. Inspect the exact executable, arguments, working directory, and effects; do not treat the controller as a security boundary.
 5. Every task, including one executed by a successful local command, must produce an actual persisted workspace deliverable. Command stdout/stderr logs are execution receipts, not work products. After inspecting the saved deliverable, register it with:
 
    ```bash
@@ -172,7 +172,7 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
   python3 <path-to-loop-audit>/scripts/engine.py --workspace . cancel [task-id]
   ```
 
-  Completed tasks remain completed. If a child process is currently running, interrupt it in its owning terminal, then call `resume` to reconcile. Inspect partial effects before continuing. Cancellation returns `CANCELLED`, not `COMPLETED`.
+  With no task ID, cancellation stops the whole execution and returns `CANCELLED`. With a task ID, only that task becomes `CANCELLED`; independent ready tasks may continue, while descendants of the cancelled task remain incomplete because their prerequisite did not complete. Completed tasks remain completed. If a child process is currently running, interrupt it in its owning terminal, then call `resume` to reconcile. Inspect partial effects before continuing. A task-scoped cancellation does not mark the whole execution `CANCELLED`.
 - Record a blocker when permission, access, safety, or an external dependency prevents progress:
 
   ```bash
