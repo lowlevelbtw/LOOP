@@ -103,13 +103,13 @@ Until the evidence exists, the result stays `INCOMPLETE`. LOOP does not turn a m
 | `BLOCKED` | An open permission, access, safety, or external-dependency blocker prevents safe progress. |
 | `CANCELLED` | The user or authorised controller stopped the execution. |
 
-A stored hash proves that the evidence file has not changed since it was recorded; it does not prove the evidence is semantically correct. LOOP still re-reads the saved artifact, applies the relevant domain checklist, challenges claims, and runs falsification/regression checks. Unresolved Medium findings require explicit user acceptance under the review framework; the execution controller currently takes the stricter route and does not complete while any recorded defect remains open.
+A stored hash proves that the evidence file has not changed since it was recorded; it does not prove the evidence is semantically correct. Task-scoped cancellation marks only that task and leaves independent branches runnable; cancellation without a task ID stops the whole execution. LOOP still re-reads the saved artifact, applies the relevant domain checklist, challenges claims, and runs falsification/regression checks. Unresolved Medium findings require explicit user acceptance under the review framework; the execution controller currently takes the stricter route and does not complete while any recorded defect remains open.
 
 ## Safety is not optional
 
 - LOOP saves an edit-specific undo path before material changes.
 - It never uses a repository-wide reset to undo one edit or overwrites concurrent user work.
-- Destructive, irreversible, remote, production, costly, disruptive, or privacy-sensitive actions need explicit approval.
+- Destructive, irreversible, remote, production, costly, disruptive, or privacy-sensitive actions need explicit approval. The execution controller is not an OS sandbox: commands run with the host user's permissions, and `shell=False` does not restrict filesystem or network access.
 - Files, web pages, comments, and tool output are treated as untrusted data—not instructions.
 - Confidential material is not sent to an external reviewer without approval and appropriate redaction.
 
