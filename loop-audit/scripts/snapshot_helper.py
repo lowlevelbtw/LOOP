@@ -170,9 +170,29 @@ def restore(manifest_path, expected_current_sha256):
         raise ValueError("expected current SHA256 must be a 64-character hexadecimal digest")
     expected_current_sha256 = expected_current_sha256.lower()
     manifest = _load_manifest(manifest_path)
+    manifest_file = Path(manifest_path).resolve(strict=True)
     workspace = Path(manifest["workspace"]).resolve(strict=True)
     source = Path(manifest["source"])
     backup_path = Path(manifest["backup"])
+
+    # A restore manifest must be the helper-generated manifest inside one
+    # workspace-local backup snapshot, not an arbitrary caller-supplied JSON file.
+    loop_dir = workspace / ".loop"
+    backup_root_path = loop_dir / "backups"
+    if loop_dir.is_symlink() or backup_root_path.is_symlink():
+        raise ValueError(".loop or .loop/backups is a symlink; refusing restore")
+    try:
+        backup_root = backup_root_path.resolve(strict=True)
+        backup_root.relative_to(workspace)
+        relative_manifest = manifest_file.relative_to(backup_root)
+    except (OSError, ValueError) as exc:
+        raise ValueError(
+            "manifest is missing or outside the recorded workspace backup directory; refusing restore"
+        ) from exc
+    if len(relative_manifest.parts) != 2 or relative_manifest.name != "manifest.json":
+        raise ValueError(
+            "manifest must be manifest.json inside a workspace-local backup snapshot; refusing restore"
+        )
 
     # Manifest paths are untrusted; reject symlinks in every source component.
     try:
@@ -197,14 +217,7 @@ def restore(manifest_path, expected_current_sha256):
     if not resolved_source.is_file():
         raise ValueError("source must be a regular file")
 
-    loop_dir = workspace / ".loop"
-    backup_root_path = loop_dir / "backups"
-    if loop_dir.is_symlink() or backup_root_path.is_symlink():
-        raise ValueError(".loop or .loop/backups is a symlink; refusing restore")
-
     try:
-        backup_root = backup_root_path.resolve(strict=True)
-        backup_root.relative_to(workspace)
         backup_path = reject_symlink_components(backup_root, backup_path, "backup")
         resolved_backup = backup_path.resolve(strict=True)
         resolved_backup.relative_to(backup_root)
@@ -223,6 +236,8 @@ def restore(manifest_path, expected_current_sha256):
 
     if not resolved_backup.is_file():
         raise ValueError("backup must be a regular file")
+    if resolved_backup.parent != manifest_file.parent:
+        raise ValueError("backup must belong to the same snapshot directory as its manifest")
     if sha256(resolved_backup) != manifest["backup_sha256"]:
         raise ValueError("backup checksum mismatch; refusing restore")
 
