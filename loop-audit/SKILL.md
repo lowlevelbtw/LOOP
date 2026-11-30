@@ -39,7 +39,7 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
 ## 2. OPERATE — plan, dispatch, execute, integrate
 
 1. Decompose the objective into tasks with stable IDs, observable objectives, owner, dependencies, and one or more acceptance criteria. Make tasks small enough to verify independently; include integration and final objective checks. Do not create tasks for speculative work.
-2. Write a JSON plan file in the workspace (for example `.loop/plan.json`) and register it once:
+2. Write a JSON plan file in the workspace (for example `.loop/plan.json`) and register or merge it:
 
    ```json
    {
@@ -66,9 +66,9 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
    python3 <path-to-loop-audit>/scripts/engine.py --workspace . plan .loop/plan.json
    ```
 
-   The controller validates unique IDs, known dependencies, duplicate edges, self-dependencies, cycles, and the 100-task limit. It stores one authoritative registry; do not maintain a second task list in notes or another state file.
+   The controller validates unique IDs, known dependencies, duplicate edges, self-dependencies, cycles, and the 100-task limit. Re-running `plan` merges new task IDs without deleting existing tasks. It may amend an existing task only before that task has started; an objective or acceptance change after work begins requires a new task ID. Dependency changes are allowed only before the task starts and are revalidated against the merged graph. It stores one authoritative registry; do not maintain a second task list in notes or another state file.
 3. Assign work to the orchestrator, a genuine host tool, or a genuinely available specialist agent based on capability. Agent instructions must carry the bounded task, inputs, constraints, expected output path, and acceptance criteria—not LOOP's private finding conclusions unless the independent first review is complete.
-4. For local commands, first inspect the exact command and effects. Execute only when it is within the user's authorisation and safe boundaries. Record the user's actual approval for the exact task, then pass an argv array (not a shell command string); the controller uses `shell=False`:
+4. For local commands, first inspect the exact command and effects. Execute only when it is within the user's authorisation and safe boundaries. The host must obtain and authenticate the user's actual approval for the exact action before invoking the approval-record command; then pass an argv array (not a shell command string), which the controller executes with `shell=False`:
 
    ```bash
    python3 <path-to-loop-audit>/scripts/engine.py --workspace . approve \
@@ -81,8 +81,8 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
      python3 -m unittest
    ```
 
-   Put `--allow-execution`, `--timeout`, `--idempotency-key`, and `--approval-reference` **before** the task ID. The controller requires a saved approval record matching the exact task and reference, in addition to `--allow-execution`; the reference must identify a real user approval, never a model-invented approval. Use a fresh idempotency key for each authorised attempt. The controller persists stdout/stderr, hashes, return code, duration, argv, attempt, and state transitions.
-5. A task performed through a real host tool or a manual edit must produce an actual persisted workspace file. After inspecting it, record it with:
+   Put `--allow-execution`, `--timeout`, `--idempotency-key`, and `--approval-reference` **before** the task ID. The controller requires a caller-attested record matching the task and reference, in addition to `--allow-execution`. **That record is not authentication:** the CLI cannot prove who supplied the reference or whether the user consented. The host must enforce the real user-approval boundary before allowing either `approve` or `run`; never fabricate a reference or treat the ledger as proof of consent. Use a fresh idempotency key for each authorised attempt. The controller persists stdout/stderr, hashes, return code, duration, argv, attempt, and state transitions.
+5. Every task, including one executed by a successful local command, must produce an actual persisted workspace deliverable. Command stdout/stderr logs are execution receipts, not work products. After inspecting the saved deliverable, register it with:
 
    ```bash
    python3 <path-to-loop-audit>/scripts/engine.py --workspace . mark-work \
@@ -119,7 +119,7 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
    python3 <path-to-loop-audit>/scripts/engine.py --workspace . complete inspect
    ```
 
-   The controller re-hashes persisted evidence and execution logs before changing the task to `COMPLETED`. Changed or missing evidence invalidates the pass. Do not complete the overall objective until all tasks and all global objective criteria pass.
+   The controller requires a registered `work_evidence` file and re-hashes that deliverable plus every acceptance-evidence file before changing the task to `COMPLETED`. Execution logs are never accepted as a substitute deliverable. `status` also checks live hashes without requiring a separate `resume`; stale dependency evidence prevents dependent tasks from appearing complete. Do not complete the overall objective until all tasks and all global objective criteria pass.
 5. Use `observe` to record changes against the baseline and progress/stagnation:
 
    ```bash
@@ -141,14 +141,14 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
 
    Record the manifest path and original hash in the session evidence. For Git work, preserve a targeted diff/hunk or an edit-specific patch. Never use a repository-wide reset for one change. The snapshot helper's restore requires the current file hash to match the expected post-edit hash; never force it over concurrent work.
 4. Edit only the agreed scope. Re-read the persisted file. Attempt to falsify each material fix with a counterexample or focused regression check. Re-run affected tests and checks, not unrelated suites unless integration demands it. Record the actual output and fresh evidence hash.
-5. If verification fails, diagnose it and explicitly reopen that `VERIFICATION_FAILED` task:
+5. If execution or verification fails, diagnose the failure and explicitly reopen the `FAILED`, `VERIFICATION_FAILED`, or stale `AWAITING_VERIFICATION` task:
 
    ```bash
    python3 <path-to-loop-audit>/scripts/engine.py --workspace . reopen task-id \
      --reason "Root cause identified" --evidence "Concrete failed check and location"
    ```
 
-   Do not rerun a successful command as a retry. A changed work plan or verification fix is a new, diagnosed task cycle, not an automatic replay of a side effect.
+   Reopening clears the previous work and acceptance evidence and returns the task to `READY` only when its dependencies remain complete. A changed corrective command is a new, diagnosed attempt after reopening—not a retry. A `RUN_UNCERTAIN` task cannot be reopened automatically; reconcile possible side effects manually first. Do not rerun a successful command as a retry.
 6. Retry only a command whose previous process exit was `FAILED`, after inspecting its output and confirming it is safe to repeat. Use both `--retry` and `--confirm-safe-retry`, keep the exact same argv, and use a new idempotency key. Never retry `RUN_UNCERTAIN`: reconcile partial effects first. Timeout or interruption is not proof that a command did nothing.
 7. Record material defects and their resolution. A verified resolution requires a persisted evidence file, fresh read, and regression evidence. If the evidence later changes, resume reopens the defect.
 8. Stop on stagnation, retry exhaustion, the 12-cycle cap, a genuine blocker, missing permission, inaccessible resources, or conflicting concurrent edits. Surface the precise condition and safest next action; do not circumvent the stop.
@@ -164,7 +164,7 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
   python3 <path-to-loop-audit>/scripts/engine.py --workspace . status
   ```
 
-  Resume re-hashes persisted evidence and verified outputs, detects user/concurrent workspace changes against the baseline, marks interrupted `RUNNING` tasks and receipts `RUN_UNCERTAIN`, reopens missing/changed evidence, and preserves user edits. Treat any stale `RUNNING` record as uncertain until reconciled. Never replay a side effect merely because state says it was running.
+  Resume re-hashes task deliverables, acceptance evidence, blocker-resolution proofs, and defect-resolution proofs; detects user/concurrent workspace changes against the baseline; marks interrupted `RUNNING` tasks and receipts `RUN_UNCERTAIN`; invalidates completed tasks with stale evidence; and resets completed downstream tasks to `PENDING` when a prerequisite becomes invalid. It preserves user edits. `status` performs read-only live evidence checks as well. Treat any stale `RUNNING` record as uncertain until reconciled. Never replay a side effect merely because state says it was running.
 - Workspace-local persistence survives process restarts but not deletion/loss of the workspace. If the host workspace is ephemeral or has no durable storage, disclose it and use the safest available persistent workspace location only within user-approved scope.
 - For safe cancellation:
 
@@ -194,7 +194,7 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
 Use `status` as the machine-generated execution outcome. Its truthful terminal states are:
 
 - `COMPLETED`: every task is completed; all task and objective acceptance criteria have hash-valid persisted evidence; every recorded defect has verified resolution; baseline inventory had no errors; no open blocker remains.
-- `INCOMPLETE`: work or material evidence is missing, failed, inconclusive, not run, or not yet integrated.
+- `INCOMPLETE`: work or material evidence is missing, failed, inconclusive, stale, not run, not yet integrated, or the controller has stopped for stagnation or the cycle cap.
 - `BLOCKED`: an open permission, access, safety, or external-dependency blocker remains.
 - `CANCELLED`: the user or authorised controller cancelled the execution.
 
