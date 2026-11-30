@@ -155,12 +155,20 @@ def _load_manifest(manifest_path):
             raise ValueError(
                 f"backup manifest field {field} must be a SHA256 hex digest"
             )
+        manifest[field] = value.lower()
 
     return manifest
 
 
 def restore(manifest_path, expected_current_sha256):
     """Restore one file only if all paths and hashes still match the manifest."""
+    if (
+        not isinstance(expected_current_sha256, str)
+        or len(expected_current_sha256) != 64
+        or any(char not in "0123456789abcdef" for char in expected_current_sha256.lower())
+    ):
+        raise ValueError("expected current SHA256 must be a 64-character hexadecimal digest")
+    expected_current_sha256 = expected_current_sha256.lower()
     manifest = _load_manifest(manifest_path)
     workspace = Path(manifest["workspace"]).resolve(strict=True)
     source = Path(manifest["source"])
@@ -173,9 +181,15 @@ def restore(manifest_path, expected_current_sha256):
         )
         resolved_source = source.resolve(strict=True)
         relative_source = resolved_source.relative_to(workspace)
-    except (OSError, ValueError) as exc:
+    except ValueError as exc:
+        if "symlink" in str(exc):
+            raise
         raise ValueError(
-            "source is missing, symlinked, or outside the recorded workspace; refusing restore"
+            "source is missing or outside the recorded workspace; refusing restore"
+        ) from exc
+    except OSError as exc:
+        raise ValueError(
+            "source is missing or outside the recorded workspace; refusing restore"
         ) from exc
 
     if ".loop" in relative_source.parts:
@@ -194,7 +208,14 @@ def restore(manifest_path, expected_current_sha256):
         backup_path = reject_symlink_components(backup_root, backup_path, "backup")
         resolved_backup = backup_path.resolve(strict=True)
         resolved_backup.relative_to(backup_root)
-    except (OSError, ValueError) as exc:
+    except ValueError as exc:
+        if "symlink" in str(exc):
+            raise
+        raise ValueError(
+            "backup is missing or outside the recorded workspace backup directory; "
+            "refusing restore"
+        ) from exc
+    except OSError as exc:
         raise ValueError(
             "backup is missing or outside the recorded workspace backup directory; "
             "refusing restore"
