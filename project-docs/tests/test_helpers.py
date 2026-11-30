@@ -441,5 +441,48 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual(target.read_text(encoding="utf-8"), "outside")
 
 
+    def test_backup_rejects_intermediate_source_symlink(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            workspace = Path(temp_dir)
+            actual_dir = workspace / "actual"
+            actual_dir.mkdir()
+            (actual_dir / "artifact.txt").write_text("payload", encoding="utf-8")
+            alias = workspace / "alias"
+            try:
+                alias.symlink_to(actual_dir, target_is_directory=True)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"symlinks unavailable: {exc}")
+            with self.assertRaisesRegex(ValueError, "symlinks"):
+                SNAPSHOT.backup(workspace, "alias/artifact.txt")
+            self.assertFalse((workspace / ".loop").exists())
+
+    def test_restore_rejects_intermediate_source_and_backup_symlinks(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            workspace = Path(temp_dir)
+            real_dir = workspace / "real"
+            real_dir.mkdir()
+            source = real_dir / "artifact.txt"
+            source.write_text("before", encoding="utf-8")
+            manifest, manifest_path = self.create_backup(workspace, "real/artifact.txt")
+            source.write_text("edited", encoding="utf-8")
+            alias = workspace / "alias"
+            stamp_dir = Path(manifest["backup"]).parent
+            stamp_name = stamp_dir.name
+            stamp_real = stamp_dir.with_name(stamp_name + "-real")
+            stamp_dir.rename(stamp_real)
+            try:
+                alias.symlink_to(real_dir, target_is_directory=True)
+                stamp_dir.symlink_to(stamp_real, target_is_directory=True)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"symlinks unavailable: {exc}")
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            data["source"] = str(alias / "artifact.txt")
+            manifest_path.write_text(json.dumps(data), encoding="utf-8")
+            current_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+            with self.assertRaisesRegex(ValueError, "symlinks"):
+                SNAPSHOT.restore(manifest_path, current_hash)
+            self.assertEqual(source.read_text(encoding="utf-8"), "edited")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
