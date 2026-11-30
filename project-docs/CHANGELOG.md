@@ -35,5 +35,8 @@ Live validation on Claude Code, Gemini CLI, and Codex CLI remains unverified.
 - Add an explicit diagnosed recovery route for failed or stale tasks while preserving the unchanged-argv retry rule and the manual reconciliation boundary for uncertain executions.
 - Enforce stagnation and cycle-cap stop states at command execution; reject intermediate symlink traversal and malformed argv.
 - Clarify that the approval ledger is caller-attested and cannot authenticate user consent; host integration must enforce the actual approval boundary.
-- Add regression coverage and align maintainer documentation, status templates, and validator vocabulary. The new regression suite remains **NOT RUN** until executed against this exact revision.
+- Add regression coverage for plan path containment, symlink traversal, persisted-state schema validation, task-scoped cancellation, completed-task reopening, stale proofs, dependency invalidation, and sticky stop states.
+- Harden the snapshot helper against intermediate symlinks in both source and backup paths; validate and normalize restore SHA256 inputs.
+- Add repository-root unittest discovery and a permanent GitHub Actions validation workflow for `main` and this audit branch.
+- The audited suite contains 53 engine tests and 30 helper tests (83 total); the branch CI run passed the suite, explicit helper run, compilation, CLI checks, invalid-gate fixture, and SHA256 manifest verification. Native host integration remains unverified.
 
