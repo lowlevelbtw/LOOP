@@ -545,6 +545,8 @@ def run_task(root, task_id, argv, allow_execution, timeout, idempotency_key, ret
     evidence_dir.mkdir(exist_ok=True)
     holder = {}
     def start(state):
+        reconcile_completed_tasks(root, state)
+        refresh_ready(state)
         if state.get("continuation") in {"CANCELLED", "BLOCKED", "STAGNATED", "CYCLE_LIMIT_REACHED"}:
             raise RuntimeError(f"execution stopped because continuation is {state['continuation']}")
         if any(t["status"] == "RUNNING" for t in state["tasks"].values()):
@@ -686,6 +688,8 @@ def mark_work(root, task_id, summary, output_path):
     evidence = {"description": summary.strip(), "path": Path(output_path).as_posix(),
                 "sha256": digest_file(path), "recorded_utc": utc_now(), "source": "HOST_TOOL_OR_MANUAL"}
     def change(state):
+        reconcile_completed_tasks(root, state)
+        refresh_ready(state)
         task = state["tasks"].get(task_id)
         if not task or task["status"] not in {"READY", "SUCCEEDED"}:
             raise ValueError("work can be registered only for a READY host task or a SUCCEEDED local task")
@@ -708,6 +712,42 @@ def evidence_matches(root, evidence):
         return False
 
 
+def reconcile_completed_tasks(root, state):
+    """Invalidate stale completed work before any downstream operation relies on it."""
+    changed = []
+    for task_id in topological(state["tasks"]):
+        task = state["tasks"][task_id]
+        if task["status"] != "COMPLETED":
+            continue
+        dependencies_valid = all(
+            state["tasks"][dependency]["status"] == "COMPLETED"
+            for dependency in task["depends_on"]
+        )
+        work_valid = evidence_matches(root, task.get("work_evidence") or {})
+        criteria_valid = True
+        for criterion in task["acceptance"]:
+            if criterion.get("status") != "PASSED":
+                criteria_valid = False
+                continue
+            if not evidence_matches(root, criterion.get("evidence") or {}):
+                criterion["status"] = "INCONCLUSIVE"
+                criterion["evidence"] = None
+                criteria_valid = False
+        if not dependencies_valid or not work_valid or not criteria_valid:
+            task["status"] = "AWAITING_VERIFICATION"
+            task["updated_utc"] = utc_now()
+            changed.append(task_id)
+    invalidated = invalidate_incomplete_dependents(state)
+    all_changed = changed + [task_id for task_id in invalidated if task_id not in changed]
+    if all_changed:
+        state["checkpoints"].append({
+            "at": utc_now(),
+            "event": "STALE_TASK_EVIDENCE_INVALIDATED",
+            "task_ids": all_changed,
+        })
+    return all_changed
+
+
 def record_check(root, task_id, criterion_id, status, evidence_text, evidence_path=None):
     if status not in {"PASSED", "FAILED", "NOT RUN", "INCONCLUSIVE"}:
         raise ValueError("invalid evidence status")
@@ -720,12 +760,16 @@ def record_check(root, task_id, criterion_id, status, evidence_text, evidence_pa
     if status == "PASSED" and not evidence_path:
         raise ValueError("PASSED requires a persisted, workspace-relative evidence file")
     def change(state):
+        reconcile_completed_tasks(root, state)
+        refresh_ready(state)
         task = state["tasks"].get(task_id) if task_id != "objective" else None
         target_criteria = task["acceptance"] if task else (state["acceptance_criteria"] if task_id == "objective" else None)
         if target_criteria is None:
             raise ValueError(f"unknown task: {task_id}")
         if task and task["status"] != "AWAITING_VERIFICATION":
             raise ValueError("task must register a persisted work product with mark-work before verification")
+        if task and any(state["tasks"][dep]["status"] != "COMPLETED" for dep in task["depends_on"]):
+            raise ValueError("task dependencies must be completed before verification")
         criterion = next((x for x in target_criteria if x["id"] == criterion_id), None)
         if not criterion:
             raise ValueError(f"unknown acceptance criterion: {criterion_id}")
@@ -748,6 +792,8 @@ def record_check(root, task_id, criterion_id, status, evidence_text, evidence_pa
 def complete_task(root, task_id):
     stale = {"criterion": None}
     def change(state):
+        reconcile_completed_tasks(root, state)
+        refresh_ready(state)
         task = state["tasks"].get(task_id)
         if not task:
             raise ValueError(f"unknown task: {task_id}")
@@ -832,7 +878,7 @@ def invalidate_incomplete_dependents(state):
     for task_id in topological(state["tasks"]):
         task = state["tasks"][task_id]
         if any(state["tasks"][dep]["status"] != "COMPLETED" for dep in task["depends_on"]):
-            if task["status"] in {"COMPLETED", "VERIFIED", "AWAITING_VERIFICATION", "VERIFICATION_FAILED", "FAILED"}:
+            if task["status"] in {"COMPLETED", "VERIFIED", "AWAITING_VERIFICATION", "VERIFICATION_FAILED", "FAILED", "SUCCEEDED"}:
                 task["status"] = "PENDING"
                 task["work_evidence"] = None
                 for criterion in task["acceptance"]:
@@ -1090,10 +1136,16 @@ def status(root):
     task_statuses = {key: value["status"] for key, value in tasks.items()}
     for task_id in topological(tasks):
         task = tasks[task_id]
+        deps_valid = all(task_statuses[dep] == "COMPLETED" for dep in task["depends_on"])
         if task_statuses[task_id] == "COMPLETED":
-            deps_valid = all(task_statuses[dep] == "COMPLETED" for dep in task["depends_on"])
             if not deps_valid or not task_completion_evidence_valid(root, task):
                 task_statuses[task_id] = "AWAITING_VERIFICATION"
+        elif task_statuses[task_id] in {"PENDING", "READY", "SUCCEEDED", "VERIFIED",
+                                        "AWAITING_VERIFICATION", "VERIFICATION_FAILED", "FAILED"}:
+            if not deps_valid:
+                task_statuses[task_id] = "PENDING"
+            elif task_statuses[task_id] == "PENDING":
+                task_statuses[task_id] = "READY"
 
     all_criteria = (
         all(task_statuses[key] == "COMPLETED" for key in tasks)
