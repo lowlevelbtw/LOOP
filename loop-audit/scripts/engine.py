@@ -214,7 +214,7 @@ def validate_state_shape(state):
     for task_id, task in state["tasks"].items():
         if not isinstance(task_id, str) or not ID_RE.fullmatch(task_id) or not isinstance(task, dict):
             raise ValueError("malformed LOOP state: task registry entry is invalid")
-        if task.get("id") != task_id or not isinstance(task.get("objective"), str):
+        if task.get("id") != task_id or not isinstance(task.get("objective"), str) or not task["objective"].strip():
             raise ValueError(f"malformed LOOP state: task {task_id} identity/objective is invalid")
         if not isinstance(task.get("depends_on"), list) or any(
             not isinstance(dep, str) for dep in task["depends_on"]
@@ -222,7 +222,7 @@ def validate_state_shape(state):
             raise ValueError(f"malformed LOOP state: task {task_id} dependencies are invalid")
         if not isinstance(task.get("acceptance"), list) or not task["acceptance"]:
             raise ValueError(f"malformed LOOP state: task {task_id} acceptance criteria are invalid")
-        if task.get("status") not in task_statuses:
+        if not isinstance(task.get("status"), str) or task.get("status") not in task_statuses:
             raise ValueError(f"malformed LOOP state: task {task_id} status is invalid")
         attempts = task.get("attempts")
         if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 0:
@@ -232,6 +232,8 @@ def validate_state_shape(state):
                 not isinstance(criterion, dict)
                 or not isinstance(criterion.get("id"), str)
                 or not isinstance(criterion.get("criterion"), str)
+                or not criterion.get("criterion", "").strip()
+                or not isinstance(criterion.get("status"), str)
                 or criterion.get("status") not in criterion_statuses
             ):
                 raise ValueError(f"malformed LOOP state: task {task_id} has an invalid acceptance record")
@@ -240,9 +242,15 @@ def validate_state_shape(state):
             not isinstance(criterion, dict)
             or not isinstance(criterion.get("id"), str)
             or not isinstance(criterion.get("criterion"), str)
+            or not criterion.get("criterion", "").strip()
+            or not isinstance(criterion.get("status"), str)
             or criterion.get("status") not in criterion_statuses
         ):
             raise ValueError("malformed LOOP state: global acceptance record is invalid")
+    for field in ("executions", "agent_executions", "checkpoints", "defects", "approvals", "blockers", "evidence", "iterations"):
+        if any(not isinstance(item, dict) for item in state[field]):
+            raise ValueError(f"malformed LOOP state: {field} entries must be objects")
+    topological(state["tasks"])
 
 
 def load_state(root):
