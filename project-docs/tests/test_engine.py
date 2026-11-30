@@ -369,7 +369,7 @@ class EngineCase(unittest.TestCase):
         def malformed_blocker_state(state):
             state["continuation"] = "READY"
 
-        with self.assertRaisesRegex(ValueError, "continuation must be BLOCKED exactly"):
+        with self.assertRaisesRegex(ValueError, "open blocker requires BLOCKED continuation"):
             engine.mutate(self.root, malformed_blocker_state)
 
         persisted = engine.load_state(self.root)
