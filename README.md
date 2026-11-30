@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Agent%20Skills-open%20format-6c63ff?style=flat-square" alt="Agent Skills format">
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License">
   <img src="https://img.shields.io/badge/Python%20helpers-3.8%2B-3776AB?style=flat-square" alt="Python 3.8 or later">
-  <img src="https://img.shields.io/badge/engine%20tests-69%2F69-success?style=flat-square" alt="69 of 69 execution engine tests passed">
+  <img src="https://img.shields.io/badge/engine%20tests-73%2F73-success?style=flat-square" alt="73 of 73 execution engine tests passed">
 </p>
 
 <div align="center">
