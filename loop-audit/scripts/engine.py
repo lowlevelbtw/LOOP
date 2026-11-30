@@ -812,6 +812,13 @@ def reconcile_completed_tasks(root, state):
     for task_id in topological(state["tasks"]):
         task = state["tasks"][task_id]
         if task.get("uncertain_reconciliation") and not reconciliation_evidence_valid(root, task):
+            latest = next(
+                (item for item in reversed(state["executions"]) if item.get("task_id") == task_id),
+                None,
+            )
+            if latest and latest.get("status") in {"SUCCEEDED", "FAILED"}:
+                latest["status"] = "RUN_UNCERTAIN"
+                latest["reconciliation"] = "Prior human reconciliation proof changed; a fresh reconciliation is required."
             if task["status"] != "RUN_UNCERTAIN":
                 task["status"] = "RUN_UNCERTAIN"
                 clear_task_verification(task)
@@ -1008,6 +1015,13 @@ def resume(root):
         for task in state["tasks"].values():
             proof_record = task.get("uncertain_reconciliation")
             if proof_record and not reconciliation_evidence_valid(root, task):
+                latest = next(
+                    (item for item in reversed(state["executions"]) if item.get("task_id") == task["id"]),
+                    None,
+                )
+                if latest and latest.get("status") in {"SUCCEEDED", "FAILED"}:
+                    latest["status"] = "RUN_UNCERTAIN"
+                    latest["reconciliation"] = "Prior human reconciliation proof changed; a fresh reconciliation is required."
                 if task["status"] != "RUN_UNCERTAIN":
                     task["status"] = "RUN_UNCERTAIN"
                     clear_task_verification(task)
@@ -1092,6 +1106,7 @@ def reconcile_uncertain_task(root, task_id, outcome, reason, evidence_path):
         "recorded_utc": utc_now(),
     }
     def change(state):
+        reconcile_completed_tasks(root, state)
         task = state["tasks"].get(task_id)
         if not task:
             raise ValueError(f"unknown task: {task_id}")
