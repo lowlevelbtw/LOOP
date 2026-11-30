@@ -479,7 +479,11 @@ class SnapshotTests(unittest.TestCase):
             data["source"] = str(alias / "artifact.txt")
             manifest_path.write_text(json.dumps(data), encoding="utf-8")
             current_hash = hashlib.sha256(source.read_bytes()).hexdigest()
-            with self.assertRaisesRegex(ValueError, "symlinks"):
+            with self.assertRaisesRegex(ValueError, "source is a symlink"):
+                SNAPSHOT.restore(manifest_path, current_hash)
+            data["source"] = str(source)
+            manifest_path.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "backup is a symlink"):
                 SNAPSHOT.restore(manifest_path, current_hash)
             self.assertEqual(source.read_text(encoding="utf-8"), "edited")
 
