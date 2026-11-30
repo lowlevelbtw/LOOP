@@ -5,7 +5,7 @@
 - Transformed the installable skill from reviewer-first-only guidance into a LOCATE → OPERATE → OBSERVE → PERFECT execution lifecycle while retaining the evidence-based review framework.
 - Added a standard-library execution controller with a single workspace-local `.loop/state.json`, baseline inventory, dependency-checked task graph, bounded argv execution, scoped approval receipts, idempotency, hash-bound task and global acceptance evidence, recovery, cancellation, blockers, defect repair, and real-agent result recording.
 - Added bounded stdout/stderr tail capture, one-task local concurrency, three-attempt limit, 900-second command timeout cap, 12 iteration cap, and fail-closed workspace state locking.
-- Added 34 behavioral tests including a real CLI end-to-end execution, seeded defect repair, interrupted-run reconciliation, stale evidence detection, approval enforcement, timeout handling, and blocker recovery.
+- Added an initial 34 behavioral tests including a real CLI end-to-end execution, seeded defect repair, interrupted-run reconciliation, stale evidence detection, approval enforcement, timeout handling, and blocker recovery.
 - Updated the README and review-gate terminal-state vocabulary. Host-specific runtime validation remains unverified; no release or merge is made by this change.
 
 
@@ -46,12 +46,14 @@ Live validation on Claude Code, Gemini CLI, and Codex CLI remains unverified.
 - Preserve CANCELLED as the terminal outcome when resume encounters an open blocker, and keep inventory errors visible in the status report.
 - Correct the SKILL command example to extract the command fingerprint from the JSON result before using it as the approval fingerprint.
 - Correct the safe-cancellation fixture to include a matching RUNNING execution receipt and reconcile its receipt when the fixture marks the task complete.
+- Enforce that VERIFIED and COMPLETED tasks carry persisted hash-bound work evidence and PASSED evidence for every acceptance criterion; reject generated criterion IDs that exceed the identifier limit.
 
 ## Review-gate schema hardening
 
 - Strengthened the machine-readable review validator: every scope area now requires rationale, location, and evidence; strengths require location/evidence/preservation; findings require location/evidence/impact/action/preservation plus boolean `safe_to_fix`; every executed check requires evidence.
 - Hardened direct validator API input to reject non-object values cleanly.
 - Updated the baseline test records, invalid fixture, review framework, and report templates to match the stricter schema.
+- Reject duplicate keys in machine-readable gate JSON and require a recorded rationale for ACCEPTED_BY_USER and NOT_APPLICABLE finding dispositions.
 
 ## Uncertain execution reconciliation
 
@@ -59,5 +61,3 @@ Live validation on Claude Code, Gemini CLI, and Codex CLI remains unverified.
 - A reconciled applied result proceeds through persisted work-product registration and normal acceptance checks; a not-applied result enables only the existing confirmed retry or a diagnosed reopen.
 - Reconciliation proofs are hash-bound. Changed proofs return the task and execution receipt to `RUN_UNCERTAIN`; downstream tasks remain blocked.
 - Resume now reports already-uncertain tasks, and state validation checks reconciliation records and execution receipts.
-- Enforce that VERIFIED and COMPLETED tasks carry persisted hash-bound work evidence and PASSED evidence for every acceptance criterion; reject generated criterion IDs that exceed the identifier limit.
-- Reject duplicate keys in machine-readable gate JSON and require a recorded rationale for ACCEPTED_BY_USER and NOT_APPLICABLE finding dispositions.
