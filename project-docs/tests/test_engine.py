@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -637,6 +638,19 @@ class EngineCase(unittest.TestCase):
         engine.mutate(self.root, lambda state: state.update({"continuation": "CYCLE_LIMIT_REACHED"}))
         with self.assertRaisesRegex(RuntimeError, "continuation is CYCLE_LIMIT_REACHED"):
             self.run_write(key="blocked-after-cycle-cap")
+
+    def test_inventory_reports_walk_permission_errors(self):
+        blocked = self.root / "restricted"
+
+        def walk_with_error(path, topdown=True, followlinks=False, onerror=None):
+            if onerror is not None:
+                onerror(PermissionError("permission denied", str(blocked)))
+            return iter(())
+
+        with patch.object(engine.os, "walk", side_effect=walk_with_error):
+            _, errors = engine.inventory(self.root)
+
+        self.assertEqual(errors, ["restricted: PermissionError"])
 
     def test_inventory_records_symlink_targets_without_following_them(self):
         target_a = self.root.parent / (self.root.name + "-symlink-target-a")
