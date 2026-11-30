@@ -90,6 +90,10 @@ def validate(record):
         if not isinstance(area, dict):
             errors.append(f"scope_areas[{index}] must be an object")
             continue
+        for field_name in ("name", "why", "location", "evidence"):
+            value = area.get(field_name)
+            if not isinstance(value, str) or not value.strip():
+                errors.append(f"scope_areas[{index}].{field_name} must be a non-empty string")
 
         material = area.get("material")
         excluded = area.get("excluded")
@@ -118,6 +122,9 @@ def validate(record):
         if not isinstance(check, dict):
             errors.append(f"checks[{index}] must be an object")
             continue
+        name = check.get("name")
+        if not isinstance(name, str) or not name.strip():
+            errors.append(f"checks[{index}].name must be a non-empty string")
 
         material = check.get("material")
         if not isinstance(material, bool):
@@ -130,7 +137,11 @@ def validate(record):
                 f"checks[{index}].status must be one of: "
                 "PASSED, FAILED, NOT RUN, INCONCLUSIVE"
             )
-        elif status == "COMPLETED" and material and check_status != "PASSED":
+        elif check_status != "NOT RUN":
+            evidence = check.get("evidence")
+            if not isinstance(evidence, str) or not evidence.strip():
+                errors.append(f"checks[{index}] requires non-empty evidence when status is {check_status!r}")
+        if isinstance(check_status, str) and check_status in CHECK_STATUSES and status == "COMPLETED" and material and check_status != "PASSED":
             errors.append(
                 f"material check {index} is {check_status!r}, not PASSED"
             )
@@ -148,6 +159,10 @@ def validate(record):
             strength_ids,
             errors,
         )
+        for field_name in ("location", "evidence", "preserve"):
+            value = strength.get(field_name)
+            if not isinstance(value, str) or not value.strip():
+                errors.append(f"strengths[{index}].{field_name} must be a non-empty string")
 
     finding_ids = set()
     for index, finding in enumerate(findings):
@@ -163,6 +178,13 @@ def validate(record):
             finding_ids,
             errors,
         )
+
+        for field_name in ("location", "evidence", "impact", "recommended_action", "preservation_note"):
+            value = finding.get(field_name)
+            if not isinstance(value, str) or not value.strip():
+                errors.append(f"findings[{index}].{field_name} must be a non-empty string")
+        if not isinstance(finding.get("safe_to_fix"), bool):
+            errors.append(f"findings[{index}].safe_to_fix must be a boolean")
 
         severity = finding.get("severity")
         if not isinstance(severity, str) or severity not in SEVERITIES:
