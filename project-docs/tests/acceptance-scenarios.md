@@ -100,3 +100,9 @@ Record each result as `PASSED`, `FAILED`, `NOT RUN`, or `INCONCLUSIVE`, with the
 87. **Review-gate check evidence:** reject any \`PASSED\`, \`FAILED\`, or \`INCONCLUSIVE\` check without evidence, including non-completed reports; permit evidence omission only for \`NOT RUN\`.
 88. **Review-gate API input:** calling \`validate\` with a non-object must return a schema error rather than raising an attribute error.
 
+89. **Uncertain applied reconciliation:** after a timed-out task, require a saved human-inspection proof; mark the effect \`APPLIED\`, register the actual output, and complete normal acceptance verification.
+90. **Uncertain not-applied reconciliation:** after a timed-out task, verify the effect is absent, mark \`NOT_APPLIED\`, and permit only an explicitly confirmed retry with the identical argv or a diagnosed reopen for changed work.
+91. **Uncertain proof integrity:** modify the reconciliation proof after recording it; confirm \`status\` returns the task to \`RUN_UNCERTAIN\` and execution cannot continue until a fresh proof is recorded.
+92. **Uncertain resume reporting:** confirm \`resume\` reports already-\`RUN_UNCERTAIN\` tasks, not only tasks newly interrupted during that resume.
+93. **Uncertain state schema:** reject malformed reconciliation outcomes and uncertain task records without a corresponding uncertain execution receipt.
+
