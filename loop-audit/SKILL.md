@@ -34,7 +34,7 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
    ```
 
    The engine creates `.loop/state.json`, records workspace identity, baseline hashes/metadata, objective, criteria, checkpoints, evidence registers, execution receipts, defect records, approval records, and continuation state. It refuses to overwrite existing state. For a resumed run, do not initialise again; use **OBSERVE / resume**.
-5. Inventory is bounded and skips `.git`, `.loop`, dependency/cache directories, and symlink traversal. Large files are recorded by metadata rather than content hash. Report any inventory errors or excluded material data; they prevent a claim of full baseline coverage.
+5. Inventory is bounded, skips `.git`, `.loop`, and dependency/cache directories, and records symlink targets without traversing them; content reached through a symlink is not inventoried. Large files are recorded by metadata rather than content hash. Report any inventory errors or excluded material data; they prevent a claim of full baseline coverage.
 
 ## 2. OPERATE — plan, dispatch, execute, integrate
 
