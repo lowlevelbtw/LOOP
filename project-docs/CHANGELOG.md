@@ -40,3 +40,9 @@ Live validation on Claude Code, Gemini CLI, and Codex CLI remains unverified.
 - Add repository-root unittest discovery and a permanent GitHub Actions validation workflow for `main` and this audit branch.
 - The audited suite contains 53 engine tests and 30 helper tests (83 total); the branch CI run passed the suite, explicit helper run, compilation, CLI checks, invalid-gate fixture, and SHA256 manifest verification. Native host integration remains unverified.
 
+## Review-gate schema hardening
+
+- Strengthened the machine-readable review validator: every scope area now requires rationale, location, and evidence; strengths require location/evidence/preservation; findings require location/evidence/impact/action/preservation plus boolean \`safe_to_fix\`; every executed check requires evidence.
+- Hardened direct validator API input to reject non-object values cleanly.
+- Updated the baseline test records, invalid fixture, review framework, and report templates to match the stricter schema.
+
