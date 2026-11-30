@@ -146,7 +146,7 @@ The controller and helpers use the Python 3 standard library only (Python 3.8+).
 | Script | Job |
 |---|---|
 | [`engine.py`](loop-audit/scripts/engine.py) | Plans tasks, executes bounded argv commands, records real host/agent outputs, verifies hash-bound evidence, and reconciles interrupted work. |
-| [`snapshot_helper.py`](loop-audit/scripts/snapshot_helper.py) | Creates non-overwriting snapshots; restore accepts only a helper-generated manifest and payload from the same workspace-local snapshot, with path, symlink, and checksum checks. |
+| [`snapshot_helper.py`](loop-audit/scripts/snapshot_helper.py) | Creates non-overwriting snapshots; restore requires a manifest and payload from the same workspace-local snapshot, with path, symlink, and checksum checks. The manifest is not cryptographically authenticated. |
 | [`validate_gate.py`](loop-audit/scripts/validate_gate.py) | Checks the separate review-gate record; it validates structure, not the truth of evidence. |
 
 Run local checks from the repository root:
