@@ -24,22 +24,19 @@
 
 These results verify the local Python execution controller and its behavioral tests only. They do not establish native host invocation, agent-dispatch availability, or host-specific persistence. No release or merge is implied.
 
-## Full repository audit — current branch validation
+## Full repository audit — dual-version source validation
 
 - **Date:** 2026-11-30 UTC.
 - **Branch:** `execution-engine-v0.1`.
-- **Validated source revision:** `7b452e28bfa27877af115fa3b8fe34538ff6937d`.
-- **Workflow run:** [GitHub Actions #95](https://github.com/lowlevelbtw/LOOP/actions/runs/46370819250).
-- **Environment:** GitHub Actions `ubuntu-latest`, Python 3.13.18, x86_64.
-- **Root discovery:** `python -m unittest discover -v` — **105 passed, 0 failed** (69 execution-engine tests and 36 helper tests).
-- **Explicit helper run:** `python project-docs/tests/test_helpers.py -v` — **36 passed, 0 failed**.
-- **Compilation:** `py_compile` passed for `engine.py`, `snapshot_helper.py`, `validate_gate.py`, `test_engine.py`, and `test_helpers.py`.
-- **CLI checks:** help passed for all 19 engine subcommands and for the validator, snapshot helper, and both snapshot subcommands.
-- **Invalid completion fixture:** correctly rejected with exit code 2 and a JSON validation report.
-- **Integrity:** run #95 passed all code/test/CLI checks but failed the final manifest check because six source/documentation entries had changed. Those entries are being refreshed; a later run is required to verify the final manifest.
-- **Scope limitation:** the workflow validates on Ubuntu with Python 3.13.18. Windows/macOS execution and native Claude Code, Gemini CLI, and Codex CLI integration remain **NOT RUN**.
+- **Source revision:** `655c7182182a9f11bb145c919c093cda5aa81e4c`.
+- **Workflow run:** [GitHub Actions #120](https://github.com/lowlevelbtw/LOOP/actions/runs/46372624344).
+- **Python 3.8 job:** Ubuntu 24.04, Python 3.8.18 — **108 passed, 0 failed** (71 engine tests and 37 helper tests); the explicit helper run passed 37/37.
+- **Python 3.13 job:** `ubuntu-latest`, Python 3.13.18 — **108 passed, 0 failed** (71 engine tests and 37 helper tests); the explicit helper run passed 37/37.
+- **Other checks in both jobs:** all five source/test files compiled; CLI help passed for all 19 engine subcommands and the validator/snapshot-helper commands; the invalid completion fixture was rejected with exit code 2 as expected.
+- **Integrity status at this source revision:** the final manifest check failed because 11 tracked files had changed since their recorded hashes. The diagnostic step emitted current file hashes; the manifest is being regenerated against the final tree and must pass in a subsequent run.
+- **Scope limitations:** Linux only. Windows/macOS execution and live Claude Code, Gemini CLI, and Codex CLI integration remain **NOT RUN**.
 
-These checks verify the Python controller and helper suites on GitHub Actions. They do not prove native host invocation, agent-dispatch availability, user-approval authentication, or OS sandboxing. The approval ledger is caller-attested, and local commands execute with the host user's privileges. No release or merge is implied.
+This run establishes that the source and test suite pass on Python 3.8 and 3.13; it does not establish final release integrity because the manifest was stale. The final manifest-only commit must pass the complete matrix before any release claim. The approval ledger is caller-attested, and local commands execute with the host user's privileges; CI does not prove host consent enforcement, semantic truth of evidence, or OS sandboxing. No release or merge is implied.
 
 ## Host compatibility
 
