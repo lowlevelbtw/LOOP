@@ -645,5 +645,28 @@ class EngineCase(unittest.TestCase):
         self.assertEqual(result["status"], "SUCCEEDED")
 
 
+    def test_relative_plan_path_is_resolved_from_workspace_and_symlinks_are_rejected(self):
+        self.plan()
+        merged = engine.add_plan(self.root, "plan.json")
+        self.assertEqual(merged["tasks"]["write"]["status"], "READY")
+        outside = self.root.parent / (self.root.name + "-external-plan.json")
+        outside.write_text(json.dumps({"tasks": [
+            {"id": "outside", "objective": "Outside plan", "depends_on": [],
+             "acceptance": ["outside"]}
+        ]}), encoding="utf-8")
+        link = self.root / "linked-plan.json"
+        try:
+            link.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            outside.unlink(missing_ok=True)
+            self.skipTest("symlink creation is unavailable on this host")
+        try:
+            with self.assertRaisesRegex(ValueError, "symlinks"):
+                engine.add_plan(self.root, "linked-plan.json")
+        finally:
+            link.unlink()
+            outside.unlink(missing_ok=True)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
