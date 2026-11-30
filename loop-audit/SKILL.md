@@ -71,17 +71,18 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
 4. For local commands, first inspect the exact command and effects. Execute only when it is within the user's authorisation and safe boundaries. The host must obtain and authenticate the user's actual approval for the exact action before invoking the approval-record command; then pass an argv array (not a shell command string), which the controller executes with `shell=False`:
 
    ```bash
+   FINGERPRINT=$(python3 <path-to-loop-audit>/scripts/engine.py --workspace . fingerprint -- python3 -m unittest)
    python3 <path-to-loop-audit>/scripts/engine.py --workspace . approve \
      --action EXECUTE_LOCAL_COMMAND --scope "task:inspect" \
-     --approval-reference "reference-to-the-user's-explicit-approval"
+     --approval-reference "reference-to-the-user's-explicit-approval" \
+     --command-fingerprint "$FINGERPRINT"
    python3 <path-to-loop-audit>/scripts/engine.py --workspace . run \
      --allow-execution --timeout 120 \
      --idempotency-key "inspect-attempt-1" \
      --approval-reference "reference-to-the-user's-explicit-approval" inspect -- \
-     python3 -m unittest
-   ```
+     python3 -m unittest``
 
-   Put `--allow-execution`, `--timeout`, `--idempotency-key`, and `--approval-reference` **before** the task ID. The controller requires a caller-attested record matching the task and reference, in addition to `--allow-execution`. **That record is not authentication:** the CLI cannot prove who supplied the reference or whether the user consented. The host must enforce the real user-approval boundary before allowing either `approve` or `run`; never fabricate a reference or treat the ledger as proof of consent. Use a fresh idempotency key for each authorised attempt. The controller persists stdout/stderr, hashes, return code, duration, argv, attempt, and state transitions. **Execution is not sandboxed:** `shell=False` prevents shell parsing but does not restrict the command's filesystem, process, or network permissions. It runs with the host user's OS privileges and may modify any accessible file, including LOOP's own state. Inspect the exact executable, arguments, working directory, and effects; do not treat the controller as a security boundary.
+   Put `--allow-execution`, `--timeout`, `--idempotency-key`, and `--approval-reference` **before** the task ID. The controller requires a caller-attested record matching the task, exact argv fingerprint, and reference, in addition to `--allow-execution`. A task-level receipt cannot authorize a different command; changed argv requires a fresh fingerprint-bound approval. **That record is not authentication:** the CLI cannot prove who supplied the reference or whether the user consented. The host must enforce the real user-approval boundary before allowing either `approve` or `run`; never fabricate a reference or treat the ledger as proof of consent. Use a fresh idempotency key for each authorised attempt. The controller persists stdout/stderr, hashes, return code, duration, argv, attempt, and state transitions. **Execution is not sandboxed:** `shell=False` prevents shell parsing but does not restrict the command's filesystem, process, or network permissions. It runs with the host user's OS privileges and may modify any accessible file, including LOOP's own state. Inspect the exact executable, arguments, working directory, and effects; do not treat the controller as a security boundary.
 5. Every task, including one executed by a successful local command, must produce an actual persisted workspace deliverable. Command stdout/stderr logs are execution receipts, not work products. After inspecting the saved deliverable, register it with:
 
    ```bash
