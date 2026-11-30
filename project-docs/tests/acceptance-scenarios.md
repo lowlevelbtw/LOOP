@@ -112,3 +112,9 @@ Record each result as `PASSED`, `FAILED`, `NOT RUN`, or `INCONCLUSIVE`, with the
 97. **Sticky cancellation on resume:** cancel the whole execution while a blocker is open, run resume, and confirm the terminal status remains CANCELLED until the blocker is resolved.
 98. **State transition validation:** attempt malformed task/receipt and blocker/continuation transitions; confirm the mutation is rejected without changing the persisted revision or state.
 99. **Inventory error completion gate:** establish valid task/objective evidence, simulate a filesystem walk error on resume, and confirm status becomes INCOMPLETE with the latest error exposed.
+
+100. **Verified-state integrity:** attempt to promote a task with a FAILED acceptance criterion to VERIFIED or COMPLETED; reject the transition without persisting it.
+101. **Passed-evidence integrity:** reject PASSED task or objective criteria that do not carry a non-empty description, workspace-relative file path, and SHA-256 digest.
+102. **Generated criterion ID length:** reject a task ID that would cause generated acceptance criterion IDs to exceed the controller's identifier limit.
+103. **Duplicate gate JSON keys:** reject a loop-gate record with duplicate object keys instead of silently accepting the last value.
+104. **Finding disposition rationale:** reject ACCEPTED_BY_USER without user_acceptance_reason and NOT_APPLICABLE without not_applicable_reason.
