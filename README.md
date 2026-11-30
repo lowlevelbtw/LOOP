@@ -161,7 +161,7 @@ python3 loop-audit/scripts/snapshot_helper.py --help
 sha256sum -c project-docs/integrity/SHA256SUMS
 ```
 
-**Audit status:** the branch currently has 71 execution-engine tests and 37 helper tests (108 total). The validation workflow covers both suites, compilation, every engine subcommand, helper CLI usage, rejection of an invalid completion fixture, and the SHA256 integrity manifest. Live Claude Code, Gemini CLI, and Codex CLI tests remain **NOT RUN**. Check the repository's Actions tab for the latest run result. The checksum manifest lives under `project-docs/integrity/`.
+**Audit status:** the branch currently has 73 execution-engine tests and 40 helper tests (113 total). The validation workflow covers both suites, compilation, every engine subcommand, helper CLI usage, rejection of an invalid completion fixture, and the SHA256 integrity manifest. Live Claude Code, Gemini CLI, and Codex CLI tests remain **NOT RUN**. Check the repository's Actions tab for the latest run result. The checksum manifest lives under `project-docs/integrity/`.
 
 ## Compatibility
 
