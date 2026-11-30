@@ -166,7 +166,18 @@ def inventory(root):
     """Hash a bounded workspace inventory without following symlinks."""
     found, errors = {}, []
     count = 0
-    for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
+
+    def record_walk_error(exc):
+        filename = getattr(exc, "filename", None)
+        try:
+            label = Path(filename).relative_to(root).as_posix() if filename else "."
+        except (TypeError, ValueError):
+            label = str(filename) if filename else "."
+        errors.append(f"{label}: {type(exc).__name__}")
+
+    for current, dirs, files in os.walk(
+        root, topdown=True, followlinks=False, onerror=record_walk_error
+    ):
         current_path = Path(current)
         traversable_dirs = []
         for name in sorted(dirs):
