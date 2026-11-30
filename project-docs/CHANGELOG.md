@@ -38,7 +38,7 @@ Live validation on Claude Code, Gemini CLI, and Codex CLI remains unverified.
 - Add regression coverage for plan path containment, symlink traversal, persisted-state schema validation, task-scoped cancellation, completed-task reopening, stale proofs, dependency invalidation, and sticky stop states.
 - Harden the snapshot helper against intermediate symlinks in both source and backup paths; validate and normalize restore SHA256 inputs.
 - Add repository-root unittest discovery and a permanent GitHub Actions validation workflow for `main` and this audit branch.
-- The audited suite now contains 71 engine tests and 37 helper tests (108 total). The branch workflow covers the full suite, explicit helper run, compilation, every engine subcommand, helper CLI checks, invalid-gate fixture, and SHA256 manifest verification. Native host integration remains unverified.
+- The audited suite now contains 73 engine tests and 40 helper tests (113 total). The branch workflow covers the full suite, explicit helper run, compilation, every engine subcommand, helper CLI checks, invalid-gate fixture, and SHA256 manifest verification. Native host integration remains unverified.
 - Validate every state transition after mutation and enforce the open-blocker/continuation invariant before persisting state; add regression coverage for rejected malformed transitions, including sticky cancellation with an open blocker.
 - Record symlink directory and file targets in the baseline without following them, so link-target changes are visible to later inventory comparisons.
 - Capture filesystem walk permission errors instead of silently omitting inaccessible directories; persist the most recent inventory errors and prevent COMPLETED until a clean observe or resume refresh.
@@ -59,4 +59,5 @@ Live validation on Claude Code, Gemini CLI, and Codex CLI remains unverified.
 - A reconciled applied result proceeds through persisted work-product registration and normal acceptance checks; a not-applied result enables only the existing confirmed retry or a diagnosed reopen.
 - Reconciliation proofs are hash-bound. Changed proofs return the task and execution receipt to `RUN_UNCERTAIN`; downstream tasks remain blocked.
 - Resume now reports already-uncertain tasks, and state validation checks reconciliation records and execution receipts.
-
+- Enforce that VERIFIED and COMPLETED tasks carry persisted hash-bound work evidence and PASSED evidence for every acceptance criterion; reject generated criterion IDs that exceed the identifier limit.
+- Reject duplicate keys in machine-readable gate JSON and require a recorded rationale for ACCEPTED_BY_USER and NOT_APPLICABLE finding dispositions.
