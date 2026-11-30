@@ -644,7 +644,7 @@ class EngineCase(unittest.TestCase):
 
         def walk_with_error(path, topdown=True, followlinks=False, onerror=None):
             if onerror is not None:
-                onerror(PermissionError("permission denied", str(blocked)))
+                onerror(PermissionError(13, "permission denied", str(blocked)))
             return iter(())
 
         with patch.object(engine.os, "walk", side_effect=walk_with_error):
