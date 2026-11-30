@@ -141,12 +141,12 @@ The installable unit is self-contained: one `SKILL.md`, its references/templates
 
 ## Runtime and Python helpers
 
-The controller and helpers use the Python 3 standard library only (Python 3.8+). `engine.py` is the local execution controller; its workspace-local `.loop/state.json` holds the single authoritative task graph, receipts, persisted work-product references, evidence hashes, checkpoints, caller-attested approval records, defects, blockers, and recovery state. Every completed task requires an actual deliverable registered with `mark-work`; command logs are not deliverables. Live `status` checks hashes without requiring `resume`, and `resume` invalidates downstream task completion when a prerequisite becomes stale. The approval ledger does not authenticate the user: the host must enforce consent before invoking approval or execution commands. If the host cannot run Python, LOOP must disclose that limitation and must not claim controller persistence or command execution.
+The controller and helpers use the Python 3 standard library only (Python 3.8+). `engine.py` is the local execution controller; its workspace-local `.loop/state.json` holds the single authoritative task graph, receipts, persisted work-product references, evidence hashes, checkpoints, caller-attested approval records, defects, blockers, and recovery state. Every completed task requires an actual deliverable registered with `mark-work`; command logs are not deliverables. `init`, `observe`, and `resume` persist the latest bounded workspace inventory errors; `status` reports those errors and refuses `COMPLETED` while any remain. `status` is read-only and does not rescan, so run `resume` or `observe` after access or workspace changes. `resume` also invalidates downstream task completion when a prerequisite becomes stale. The approval ledger does not authenticate the user: the host must enforce consent before invoking approval or execution commands. If the host cannot run Python, LOOP must disclose that limitation and must not claim controller persistence or command execution.
 
 | Script | Job |
 |---|---|
 | [`engine.py`](loop-audit/scripts/engine.py) | Plans tasks, executes bounded argv commands, records real host/agent outputs, verifies hash-bound evidence, and reconciles interrupted work. |
-| [`snapshot_helper.py`](loop-audit/scripts/snapshot_helper.py) | Creates non-overwriting snapshots and restores only when path, symlink, and checksum checks pass. |
+| [`snapshot_helper.py`](loop-audit/scripts/snapshot_helper.py) | Creates non-overwriting snapshots; restore accepts only a helper-generated manifest and payload from the same workspace-local snapshot, with path, symlink, and checksum checks. |
 | [`validate_gate.py`](loop-audit/scripts/validate_gate.py) | Checks the separate review-gate record; it validates structure, not the truth of evidence. |
 
 Run local checks from the repository root:
@@ -161,7 +161,7 @@ python3 loop-audit/scripts/snapshot_helper.py --help
 sha256sum -c project-docs/integrity/SHA256SUMS
 ```
 
-**Audit status:** the branch currently has 69 execution-engine tests and 36 helper tests (105 total). The validation workflow covers both suites, compilation, every engine subcommand, helper CLI usage, rejection of an invalid completion fixture, and the SHA256 integrity manifest. Live Claude Code, Gemini CLI, and Codex CLI tests remain **NOT RUN**. Check the repository's Actions tab for the latest run result. The checksum manifest lives under `project-docs/integrity/`.
+**Audit status:** the branch currently has 71 execution-engine tests and 37 helper tests (108 total). The validation workflow covers both suites, compilation, every engine subcommand, helper CLI usage, rejection of an invalid completion fixture, and the SHA256 integrity manifest. Live Claude Code, Gemini CLI, and Codex CLI tests remain **NOT RUN**. Check the repository's Actions tab for the latest run result. The checksum manifest lives under `project-docs/integrity/`.
 
 ## Compatibility
 
