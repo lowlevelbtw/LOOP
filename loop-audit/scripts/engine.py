@@ -1154,7 +1154,10 @@ def resume(root):
                     blocker["status"] = "OPEN"
                     blocker["reopened_reason"] = "resolution evidence changed or disappeared during resume"
         if any(x.get("status") == "OPEN" for x in state["blockers"]):
-            if state.get("continuation") != "BLOCKED":
+            if state.get("continuation") == "CANCELLED":
+                # A whole-execution cancellation remains the terminal user decision.
+                state["continuation_before_blocked"] = "CANCELLED"
+            elif state.get("continuation") != "BLOCKED":
                 state["continuation_before_blocked"] = state.get("continuation", "READY")
                 state["continuation"] = "BLOCKED"
         elif state.get("continuation") == "BLOCKED":
