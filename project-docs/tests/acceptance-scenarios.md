@@ -73,3 +73,15 @@ Record each result as `PASSED`, `FAILED`, `NOT RUN`, or `INCONCLUSIVE`, with the
 
 65. **Global criterion evidence integrity:** after a global objective criterion passes, edit or delete its evidence file; the status command must no longer report `COMPLETED`.
 66. **Global criterion resume integrity:** resume after global objective evidence has changed or disappeared; invalidate the criterion to `INCONCLUSIVE` and keep the objective `INCOMPLETE`.
+
+67. **Plan merging:** re-register an existing plan with a new task; preserve existing task identity and state, merge the new task, and reject dependency cycles across old and new nodes.
+68. **Started-plan immutability:** reject changes to an objective, dependencies, or acceptance criteria after a task has started; require a new task ID.
+69. **Persisted work product:** reject task verification and completion until an actual workspace deliverable is registered with \`mark-work\`; stdout/stderr logs alone are insufficient.
+70. **Live work-evidence status:** complete a task, modify or delete its registered deliverable, and confirm \`status\` immediately returns \`INCOMPLETE\` with a stale task state without requiring \`resume\`.
+71. **Live blocker and defect proof integrity:** modify the persisted proof after resolving a blocker or defect; confirm \`status\` treats the blocker as open and the defect as unverified before \`resume\`.
+72. **Dependency invalidation:** change a completed upstream deliverable; confirm \`status\` no longer reports downstream work as complete and \`resume\` resets completed dependents to \`PENDING\`.
+73. **Diagnosed command repair:** reject a changed argv under \`--retry\`; allow a new corrective argv only after explicit diagnosis and \`reopen\`; continue to refuse \`RUN_UNCERTAIN\`.
+74. **Hard stop enforcement:** after \`STAGNATED\` or \`CYCLE_LIMIT_REACHED\`, reject new local command execution.
+75. **Symlink traversal:** reject an evidence file reached through an intermediate symlink, including a symlink that points back inside the workspace.
+76. **Argument validation:** reject empty program names, non-string argv entries, embedded NUL bytes, and blank idempotency keys before changing task state.
+
