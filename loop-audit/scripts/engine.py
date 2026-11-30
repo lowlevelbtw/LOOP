@@ -244,7 +244,7 @@ def refresh_ready(state):
 
 
 def init(root, objective, criteria):
-    if not objective.strip() or not criteria or any(not isinstance(x, str) or not x.strip() for x in criteria):
+    if not isinstance(objective, str) or not objective.strip() or not isinstance(criteria, list) or not criteria or any(not isinstance(x, str) or not x.strip() for x in criteria):
         raise ValueError("objective and at least one non-empty acceptance criterion are required")
     folder = loop_dir(root, create=True)
     with state_lock(root):
@@ -689,7 +689,8 @@ def observe(root):
     def change(state):
         if len(state["iterations"]) >= MAX_ITERATIONS:
             if state.get("continuation") == "BLOCKED":
-                state["continuation_before_blocked"] = "CYCLE_LIMIT_REACHED"
+                if state.get("continuation_before_blocked") != "CANCELLED":
+                    state["continuation_before_blocked"] = "CYCLE_LIMIT_REACHED"
             elif state.get("continuation") != "CANCELLED":
                 state["continuation"] = "CYCLE_LIMIT_REACHED"
             state["checkpoints"].append({"at": utc_now(), "event": "CYCLE_LIMIT_REACHED", "limit": MAX_ITERATIONS})
@@ -710,7 +711,8 @@ def observe(root):
         state["iterations"].append(observation)
         if state["no_progress_cycles"] >= 3:
             if state.get("continuation") == "BLOCKED":
-                state["continuation_before_blocked"] = "STAGNATED"
+                if state.get("continuation_before_blocked") != "CANCELLED":
+                    state["continuation_before_blocked"] = "STAGNATED"
             elif state.get("continuation") != "CANCELLED":
                 state["continuation"] = "STAGNATED"
             state["checkpoints"].append({"at": observation["at"], "event": "STAGNATION_DETECTED", "cycles": 3})
@@ -879,7 +881,7 @@ def reopen_task(root, task_id, reason, evidence):
 
 
 def note_defect(root, defect_id, severity, description, evidence):
-    if not isinstance(defect_id, str) or not ID_RE.fullmatch(defect_id) or severity not in {"Critical", "High", "Medium", "Low"}:
+    if not isinstance(defect_id, str) or not ID_RE.fullmatch(defect_id) or not isinstance(severity, str) or severity not in {"Critical", "High", "Medium", "Low"}:
         raise ValueError("defect requires a valid ID and severity")
     if not all(isinstance(x, str) and x.strip() for x in (description, evidence)):
         raise ValueError("defect description and evidence are required")
