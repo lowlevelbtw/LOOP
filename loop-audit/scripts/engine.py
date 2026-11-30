@@ -688,7 +688,10 @@ def observe(root):
     holder = {}
     def change(state):
         if len(state["iterations"]) >= MAX_ITERATIONS:
-            state["continuation"] = "CYCLE_LIMIT_REACHED"
+            if state.get("continuation") == "BLOCKED":
+                state["continuation_before_blocked"] = "CYCLE_LIMIT_REACHED"
+            elif state.get("continuation") != "CANCELLED":
+                state["continuation"] = "CYCLE_LIMIT_REACHED"
             state["checkpoints"].append({"at": utc_now(), "event": "CYCLE_LIMIT_REACHED", "limit": MAX_ITERATIONS})
             holder["observation"] = {"cycle_limit_reached": True, "limit": MAX_ITERATIONS}
             return
@@ -706,7 +709,10 @@ def observe(root):
                        "inventory_errors": errors, "no_progress_cycles": state["no_progress_cycles"]}
         state["iterations"].append(observation)
         if state["no_progress_cycles"] >= 3:
-            state["continuation"] = "STAGNATED"
+            if state.get("continuation") == "BLOCKED":
+                state["continuation_before_blocked"] = "STAGNATED"
+            elif state.get("continuation") != "CANCELLED":
+                state["continuation"] = "STAGNATED"
             state["checkpoints"].append({"at": observation["at"], "event": "STAGNATION_DETECTED", "cycles": 3})
         state["checkpoints"].append({"at": observation["at"], "event": "OBSERVED", "revision_before": state["revision"]})
         holder["observation"] = observation
@@ -756,9 +762,12 @@ def resume(root):
                     blocker["status"] = "OPEN"
                     blocker["reopened_reason"] = "resolution evidence changed or disappeared during resume"
         if any(x.get("status") == "OPEN" for x in state["blockers"]):
-            state["continuation"] = "BLOCKED"
-        elif state["continuation"] == "BLOCKED":
-            state["continuation"] = "RECONCILED"
+            if state.get("continuation") != "BLOCKED":
+                state["continuation_before_blocked"] = state.get("continuation", "READY")
+                state["continuation"] = "BLOCKED"
+        elif state.get("continuation") == "BLOCKED":
+            previous = state.pop("continuation_before_blocked", "RECONCILED")
+            state["continuation"] = previous if previous in {"CANCELLED", "STAGNATED", "CYCLE_LIMIT_REACHED"} else "RECONCILED"
         for defect in state["defects"]:
             verification = defect.get("verification") or {}
             if defect["status"] == "RESOLVED_VERIFIED":
@@ -801,15 +810,27 @@ def resume(root):
 
 
 def record_agent(root, task_id, agent_name, invocation_ref, result_path):
-    if not invocation_ref.strip():
+    if not isinstance(task_id, str) or not ID_RE.fullmatch(task_id):
+        raise ValueError("agent result requires a valid task ID")
+    if not isinstance(agent_name, str) or not agent_name.strip():
+        raise ValueError("agent name is required")
+    if not isinstance(invocation_ref, str) or not invocation_ref.strip():
         raise ValueError("agent invocation reference is required; do not record planned or imaginary delegation")
+    if not isinstance(result_path, str) or not result_path.strip():
+        raise ValueError("agent result requires a workspace-relative result file")
     path = safe_relative(root, result_path, must_exist=True)
-    if task_id not in load_state(root)["tasks"]:
-        raise ValueError(f"unknown task: {task_id}")
-    record = {"task_id": task_id, "agent": agent_name, "invocation_ref": invocation_ref,
+    record = {"task_id": task_id, "agent": agent_name.strip(), "invocation_ref": invocation_ref.strip(),
               "result_path": Path(result_path).as_posix(), "result_sha256": digest_file(path),
               "received_utc": utc_now(), "trust": "UNVERIFIED"}
     def change(state):
+        task = state["tasks"].get(task_id)
+        if not task:
+            raise ValueError(f"unknown task: {task_id}")
+        if task["status"] in {"COMPLETED", "CANCELLED"}:
+            raise ValueError(f"cannot attach an agent result to a {task['status']} task")
+        if any(item["task_id"] == task_id and item["invocation_ref"] == record["invocation_ref"]
+               for item in state["agent_executions"]):
+            raise ValueError("agent invocation reference has already been recorded for this task")
         state["agent_executions"].append(record)
         state["checkpoints"].append({"at": utc_now(), "event": "AGENT_RESULT_RECORDED", "task_id": task_id})
     mutate(root, change)
@@ -818,9 +839,9 @@ def record_agent(root, task_id, agent_name, invocation_ref, result_path):
 
 def cancel(root, task_id=None):
     def change(state):
-        targets = [state["tasks"][task_id]] if task_id else list(state["tasks"].values())
-        if task_id and task_id not in state["tasks"]:
+        if task_id is not None and task_id not in state["tasks"]:
             raise ValueError(f"unknown task: {task_id}")
+        targets = [state["tasks"][task_id]] if task_id else list(state["tasks"].values())
         for task in targets:
             if task["status"] == "RUNNING":
                 raise RuntimeError("task is running; interrupt its owning execution with Ctrl-C, then run resume")
@@ -829,6 +850,8 @@ def cancel(root, task_id=None):
             task["status"] = "CANCELLED"
             task["updated_utc"] = utc_now()
         state["continuation"] = "CANCELLED"
+        if "continuation_before_blocked" in state:
+            state["continuation_before_blocked"] = "CANCELLED"
         state["checkpoints"].append({"at": utc_now(), "event": "CANCELLATION_RECORDED", "task_id": task_id})
     return mutate(root, change)
 
@@ -856,9 +879,9 @@ def reopen_task(root, task_id, reason, evidence):
 
 
 def note_defect(root, defect_id, severity, description, evidence):
-    if not ID_RE.fullmatch(defect_id) or severity not in {"Critical", "High", "Medium", "Low"}:
+    if not isinstance(defect_id, str) or not ID_RE.fullmatch(defect_id) or severity not in {"Critical", "High", "Medium", "Low"}:
         raise ValueError("defect requires a valid ID and severity")
-    if not description.strip() or not evidence.strip():
+    if not all(isinstance(x, str) and x.strip() for x in (description, evidence)):
         raise ValueError("defect description and evidence are required")
     record = {"id": defect_id, "severity": severity, "description": description.strip(),
               "evidence": evidence.strip(), "status": "OPEN", "recorded_utc": utc_now()}
@@ -899,20 +922,22 @@ def record_approval(root, action, scope, approval_reference):
 
 
 def record_blocker(root, reason, next_safe_step):
-    if not reason.strip() or not next_safe_step.strip():
+    if not all(isinstance(x, str) and x.strip() for x in (reason, next_safe_step)):
         raise ValueError("blocker reason and next safe step are required")
     record = {"id": "BLK-" + uuid.uuid4().hex[:8], "reason": reason.strip(),
               "next_safe_step": next_safe_step.strip(), "recorded_utc": utc_now(), "status": "OPEN"}
     def change(state):
         state["blockers"].append(record)
-        state["continuation"] = "BLOCKED"
+        if state.get("continuation") != "BLOCKED":
+            state["continuation_before_blocked"] = state.get("continuation", "READY")
+            state["continuation"] = "BLOCKED"
     result = mutate(root, change)
     return {"record": record, "revision": result["revision"]}
 
 
 def resolve_blocker(root, blocker_id, resolution, evidence_path):
     """Close a blocker only with a recorded, persisted resolution artifact."""
-    if not resolution.strip():
+    if not isinstance(resolution, str) or not resolution.strip():
         raise ValueError("blocker resolution description is required")
     path = safe_relative(root, evidence_path, must_exist=True)
     proof = {"description": resolution.strip(), "path": Path(evidence_path).as_posix(),
@@ -925,7 +950,8 @@ def resolve_blocker(root, blocker_id, resolution, evidence_path):
             raise ValueError("only OPEN blockers can be resolved")
         item.update({"status": "RESOLVED", "resolution": proof})
         if not any(x.get("status") == "OPEN" for x in state["blockers"]):
-            state["continuation"] = "READY"
+            if state.get("continuation") == "BLOCKED":
+                state["continuation"] = state.pop("continuation_before_blocked", "READY")
         state["checkpoints"].append({"at": utc_now(), "event": "BLOCKER_RESOLVED", "blocker_id": blocker_id})
     return mutate(root, change)
 
