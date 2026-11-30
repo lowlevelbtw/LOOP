@@ -275,6 +275,16 @@ def validate_state_shape(state):
         "COMPLETED",
     }
     criterion_statuses = {"NOT RUN", "PASSED", "FAILED", "INCONCLUSIVE"}
+
+    def valid_file_evidence(record):
+        return (
+            isinstance(record, dict)
+            and isinstance(record.get("description"), str) and bool(record["description"].strip())
+            and isinstance(record.get("path"), str) and bool(record["path"].strip())
+            and isinstance(record.get("sha256"), str)
+            and re.fullmatch(r"[0-9a-f]{64}", record["sha256"]) is not None
+        )
+
     for task_id, task in state["tasks"].items():
         if not isinstance(task_id, str) or not ID_RE.fullmatch(task_id) or not isinstance(task, dict):
             raise ValueError("malformed LOOP state: task registry entry is invalid")
@@ -321,6 +331,22 @@ def validate_state_shape(state):
             if criterion["id"] in criterion_ids:
                 raise ValueError(f"malformed LOOP state: task {task_id} has duplicate acceptance IDs")
             criterion_ids.add(criterion["id"])
+            if criterion["status"] == "PASSED" and not valid_file_evidence(criterion.get("evidence")):
+                raise ValueError(
+                    f"malformed LOOP state: task {task_id} PASSED acceptance requires hash-bound file evidence"
+                )
+        work_evidence = task.get("work_evidence")
+        if work_evidence is not None and not valid_file_evidence(work_evidence):
+            raise ValueError(f"malformed LOOP state: task {task_id} work evidence is invalid")
+        if task["status"] in {"VERIFIED", "COMPLETED"}:
+            if not valid_file_evidence(work_evidence):
+                raise ValueError(
+                    f"malformed LOOP state: task {task_id} {task['status']} requires hash-bound work evidence"
+                )
+            if any(item["status"] != "PASSED" for item in task["acceptance"]):
+                raise ValueError(
+                    f"malformed LOOP state: task {task_id} {task['status']} requires every acceptance criterion to be PASSED"
+                )
     objective_criterion_ids = set()
     for criterion in state["acceptance_criteria"]:
         if (
@@ -336,6 +362,10 @@ def validate_state_shape(state):
         if criterion["id"] in objective_criterion_ids:
             raise ValueError("malformed LOOP state: global acceptance IDs are duplicated")
         objective_criterion_ids.add(criterion["id"])
+        if criterion["status"] == "PASSED" and not valid_file_evidence(criterion.get("evidence")):
+            raise ValueError(
+                "malformed LOOP state: PASSED global acceptance requires hash-bound file evidence"
+            )
     for field in ("executions", "agent_executions", "checkpoints", "defects", "approvals", "blockers", "evidence", "iterations"):
         if any(not isinstance(item, dict) for item in state[field]):
             raise ValueError(f"malformed LOOP state: {field} entries must be objects")
@@ -609,6 +639,10 @@ def add_plan(root, plan_path):
             raise ValueError(f"task {task_id} depends_on must be an array of IDs")
         if not isinstance(criteria, list) or not criteria or any(not isinstance(x, str) or not x.strip() for x in criteria):
             raise ValueError(f"task {task_id} requires non-empty acceptance strings")
+        if any(not ID_RE.fullmatch(f"{task_id}-A{i+1}") for i in range(len(criteria))):
+            raise ValueError(
+                f"task {task_id} is too long to generate valid acceptance criterion IDs"
+            )
         planned[task_id] = {
             "id": task_id, "objective": title.strip(), "owner": owner.strip(),
             "depends_on": list(deps), "criteria_text": [x.strip() for x in criteria]
@@ -1504,7 +1538,6 @@ def status(root):
     return {"execution_id": state["execution_id"], "revision": state["revision"], "status": terminal,
             "continuation": state.get("continuation"), "objective": state["objective"],
             "tasks": task_statuses, "blockers": open_blockers,
-            "inventory_errors": inventory_errors,
             "open_or_unverified_defects": [
                 item["id"] for item in state["defects"]
                 if item.get("status") != "RESOLVED_VERIFIED"
