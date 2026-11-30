@@ -343,10 +343,17 @@ class EngineCase(unittest.TestCase):
         engine.mutate(self.root, running)
         with self.assertRaisesRegex(RuntimeError, "interrupt its owning execution"):
             engine.cancel(self.root, "a")
-        def ready(state):
-            state["tasks"]["a"]["status"] = "COMPLETED"
+        def succeeded(state):
+            state["tasks"]["a"]["status"] = "SUCCEEDED"
             state["executions"][-1]["status"] = "SUCCEEDED"
-        engine.mutate(self.root, ready)
+        engine.mutate(self.root, succeeded)
+        (self.root / "a.txt").write_text("completed A", encoding="utf-8")
+        engine.mark_work(self.root, "a", "Registered task A output", "a.txt")
+        engine.record_check(
+            self.root, "a", "a-A1", "PASSED",
+            "Re-read a.txt and confirmed task A output", "a.txt"
+        )
+        engine.complete_task(self.root, "a")
         engine.cancel(self.root, "b")
         state = engine.load_state(self.root)
         self.assertEqual(state["tasks"]["a"]["status"], "COMPLETED")
