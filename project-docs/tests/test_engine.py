@@ -393,6 +393,27 @@ class EngineCase(unittest.TestCase):
         engine.resume(self.root)
         self.assertEqual(engine.status(self.root)["status"], "BLOCKED")
 
+    def test_cancellation_while_blocked_remains_sticky_after_resolution(self):
+        blocker = engine.record_blocker(
+            self.root, "Waiting for permission", "Request and record permission"
+        )
+        engine.cancel(self.root)
+        state = engine.load_state(self.root)
+        self.assertEqual(state["continuation"], "CANCELLED")
+        self.assertEqual(state["continuation_before_blocked"], "CANCELLED")
+        self.assertEqual(state["blockers"][0]["status"], "OPEN")
+        self.assertEqual(engine.status(self.root)["status"], "CANCELLED")
+
+        proof = self.root / "cancelled-blocker-proof.txt"
+        proof.write_text("The blocker was resolved after cancellation", encoding="utf-8")
+        engine.resolve_blocker(
+            self.root, blocker["record"]["id"], "Permission received", "cancelled-blocker-proof.txt"
+        )
+        state = engine.load_state(self.root)
+        self.assertEqual(state["continuation"], "CANCELLED")
+        self.assertEqual(state["blockers"][0]["status"], "RESOLVED")
+        self.assertEqual(engine.status(self.root)["status"], "CANCELLED")
+
     def test_defect_and_verified_resolution_are_persisted(self):
         engine.note_defect(self.root, "DEF-001", "High", "Output check failed", "Observed wrong file content")
         (self.root / "repair-proof.txt").write_text("re-read and regression check passed", encoding="utf-8")
