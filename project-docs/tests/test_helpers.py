@@ -79,7 +79,10 @@ def valid_record():
              "evidence": "The required acceptance check passed."}
         ],
         "findings": [
-            finding_record("LOOP-001", "Medium", "ACCEPTED_BY_USER", user_accepted=True)
+            finding_record(
+                "LOOP-001", "Medium", "ACCEPTED_BY_USER", user_accepted=True,
+                user_acceptance_reason="The user explicitly accepts this documented residual risk."
+            )
         ],
     }
 
@@ -98,7 +101,10 @@ class ValidatorTests(unittest.TestCase):
     def test_accept_verified_and_not_applicable_critical_findings(self):
         record = valid_record()
         record["findings"] = [
-            finding_record("LOOP-001", "Critical", "NOT_APPLICABLE"),
+            finding_record(
+                "LOOP-001", "Critical", "NOT_APPLICABLE",
+                not_applicable_reason="The finding concerns a feature that is not present in this artifact."
+            ),
             finding_record("LOOP-002", "High", "VERIFIED",
                            fresh_read_evidence="Re-read section 2 on disk.",
                            falsification_check="A counterexample did not reproduce."),
@@ -133,6 +139,28 @@ class ValidatorTests(unittest.TestCase):
         record = valid_record()
         record.pop("strengths")
         self.assert_rejected(record, "strengths must be an array")
+
+    def test_reject_user_acceptance_without_reason(self):
+        record = valid_record()
+        record["findings"][0].pop("user_acceptance_reason")
+        self.assert_rejected(record, "requires non-empty user_acceptance_reason")
+
+    def test_reject_not_applicable_without_reason(self):
+        record = valid_record()
+        record["findings"] = [
+            finding_record("LOOP-001", "Critical", "NOT_APPLICABLE")
+        ]
+        self.assert_rejected(record, "requires non-empty not_applicable_reason")
+
+    def test_reject_duplicate_json_keys(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            report = Path(temp_dir) / "report.md"
+            report.write_text(
+                '```loop-gate\n{"status":"INCOMPLETE","status":"COMPLETED"}\n```',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "duplicate JSON key: status"):
+                VALIDATOR.load_record(report)
 
     def test_reject_medium_acceptance_without_user_flag(self):
         record = valid_record()
