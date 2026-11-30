@@ -595,5 +595,54 @@ class EngineCase(unittest.TestCase):
             engine.cancel(self.root, "does-not-exist")
 
 
+    def test_reopening_prerequisite_invalidates_completed_descendants_immediately(self):
+        self.plan([
+            {"id": "a", "objective": "Produce source artifact", "depends_on": [], "acceptance": ["A is valid"]},
+            {"id": "b", "objective": "Produce dependent artifact", "depends_on": ["a"], "acceptance": ["B is valid"]},
+        ])
+        def finish(task_id, key):
+            ref = f"approval-{key}"
+            engine.record_approval(self.root, "EXECUTE_LOCAL_COMMAND", f"task:{task_id}", ref)
+            command = self.python_command(
+                f"from pathlib import Path; Path('{task_id}.txt').write_text('{task_id} output')"
+            )
+            result = engine.run_task(
+                self.root, task_id, command, True, 5, f"idempotency-{key}",
+                approval_reference=ref
+            )
+            self.assertEqual(result["status"], "SUCCEEDED")
+            engine.mark_work(self.root, task_id, "Saved task deliverable", f"{task_id}.txt")
+            engine.record_check(self.root, task_id, f"{task_id}-A1", "PASSED",
+                                "Re-read the saved task deliverable", f"{task_id}.txt")
+            engine.complete_task(self.root, task_id)
+
+        finish("a", "a-first")
+        finish("b", "b-first")
+        engine.reopen_task(self.root, "a", "Upstream artifact needs correction",
+                           "A reviewer found a source defect")
+        state = engine.load_state(self.root)
+        self.assertEqual(state["tasks"]["b"]["status"], "PENDING")
+        self.assertIsNone(state["tasks"]["b"].get("work_evidence"))
+        finish("a", "a-second")
+        self.assertEqual(engine.load_state(self.root)["tasks"]["b"]["status"], "READY")
+
+    def test_task_scoped_cancellation_does_not_cancel_independent_tasks(self):
+        self.plan([
+            {"id": "a", "objective": "Optional branch", "depends_on": [], "acceptance": ["A is valid"]},
+            {"id": "b", "objective": "Independent branch", "depends_on": [], "acceptance": ["B is valid"]},
+        ])
+        engine.cancel(self.root, "a")
+        state = engine.load_state(self.root)
+        self.assertEqual(state["tasks"]["a"]["status"], "CANCELLED")
+        self.assertEqual(state["tasks"]["b"]["status"], "READY")
+        self.assertNotEqual(state["continuation"], "CANCELLED")
+        ref = "approval-independent-b"
+        engine.record_approval(self.root, "EXECUTE_LOCAL_COMMAND", "task:b", ref)
+        command = self.python_command("from pathlib import Path; Path('b.txt').write_text('B output')")
+        result = engine.run_task(self.root, "b", command, True, 5, "independent-b-run",
+                                 approval_reference=ref)
+        self.assertEqual(result["status"], "SUCCEEDED")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
