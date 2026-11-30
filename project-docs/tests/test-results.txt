@@ -23,3 +23,12 @@
 - **Codex CLI:** NOT RUN.
 
 These results verify the local Python execution controller and its behavioral tests only. They do not establish native host invocation, agent-dispatch availability, or host-specific persistence. No release or merge is implied.
+
+## Follow-on audit changes — validation pending
+
+- **Revision scope:** execution-engine hardening after the recorded 2026-11-29 run.
+- **Engine test suite:** 44 tests are now defined, including the new evidence-integrity, dependency-invalidation, plan-merging, recovery, stop-state, symlink, and argv cases.
+- **Execution result:** NOT RUN in this revision. The earlier 34-test transcript above predates these source and test changes and must not be used as evidence for this revision.
+- **Helper suite and checksum manifest:** NOT RUN against this revision.
+- **Live host tests:** NOT RUN.
+
