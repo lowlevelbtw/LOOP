@@ -158,7 +158,12 @@ class EngineCase(unittest.TestCase):
         self.plan()
         def set_running(state):
             state["tasks"]["write"]["status"] = "RUNNING"
-            state["executions"].append({"id": "active-1", "task_id": "write", "status": "RUNNING", "idempotency_key": "active-key"})
+            state["tasks"]["write"]["attempts"] = 1
+            state["executions"].append({
+                "id": "active-1", "task_id": "write", "status": "RUNNING",
+                "argv": self.python_command("print('active')"), "attempt": 1,
+                "idempotency_key": "active-key"
+            })
         engine.mutate(self.root, set_running)
         engine.resume(self.root)
         state = engine.load_state(self.root)
@@ -260,7 +265,12 @@ class EngineCase(unittest.TestCase):
         self.plan()
         def set_running(state):
             state["tasks"]["write"]["status"] = "RUNNING"
-            state["executions"].append({"id": "lost", "task_id": "write", "status": "RUNNING", "idempotency_key": "once"})
+            state["tasks"]["write"]["attempts"] = 1
+            state["executions"].append({
+                "id": "lost", "task_id": "write", "status": "RUNNING",
+                "argv": self.python_command("print('lost')"), "attempt": 1,
+                "idempotency_key": "once"
+            })
         engine.mutate(self.root, set_running)
         report = engine.resume(self.root)
         self.assertEqual(report["uncertain_tasks"], ["write"])
