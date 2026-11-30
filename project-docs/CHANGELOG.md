@@ -38,7 +38,9 @@ Live validation on Claude Code, Gemini CLI, and Codex CLI remains unverified.
 - Add regression coverage for plan path containment, symlink traversal, persisted-state schema validation, task-scoped cancellation, completed-task reopening, stale proofs, dependency invalidation, and sticky stop states.
 - Harden the snapshot helper against intermediate symlinks in both source and backup paths; validate and normalize restore SHA256 inputs.
 - Add repository-root unittest discovery and a permanent GitHub Actions validation workflow for `main` and this audit branch.
-- The audited suite contains 53 engine tests and 30 helper tests (83 total); the branch CI run passed the suite, explicit helper run, compilation, CLI checks, invalid-gate fixture, and SHA256 manifest verification. Native host integration remains unverified.
+- The audited suite now contains 67 engine tests and 36 helper tests (103 total). The branch workflow covers the full suite, explicit helper run, compilation, every engine subcommand, helper CLI checks, invalid-gate fixture, and SHA256 manifest verification. Native host integration remains unverified.
+- Validate every state transition after mutation and enforce the open-blocker/continuation invariant before persisting state; add regression coverage for rejected malformed transitions.
+- Correct the safe-cancellation fixture to include a matching RUNNING execution receipt and reconcile its receipt when the fixture marks the task complete.
 
 ## Review-gate schema hardening
 
