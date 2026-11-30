@@ -35,7 +35,7 @@ jobs:
       - name: Check engine and helper CLI help
         run: |
           python loop-audit/scripts/engine.py --help
-          for command in init plan status observe resume run mark-work check complete reopen agent-result cancel defect resolve-defect approve block resolve-blocker; do
+          for command in init plan status observe resume run mark-work check complete reopen reconcile-uncertain agent-result cancel defect resolve-defect approve block resolve-blocker; do
             python loop-audit/scripts/engine.py "$command" --help >/dev/null
           done
           python loop-audit/scripts/validate_gate.py --help
