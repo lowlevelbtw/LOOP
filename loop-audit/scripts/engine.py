@@ -168,7 +168,24 @@ def inventory(root):
     count = 0
     for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
         current_path = Path(current)
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not (current_path / d).is_symlink())
+        traversable_dirs = []
+        for name in sorted(dirs):
+            if name in SKIP_DIRS:
+                continue
+            path = current_path / name
+            if path.is_symlink():
+                rel = path.relative_to(root).as_posix()
+                count += 1
+                if count > MAX_FILES:
+                    errors.append("workspace inventory limit exceeded")
+                    return found, errors
+                try:
+                    found[rel] = {"kind": "symlink", "target": os.readlink(path)}
+                except OSError as exc:
+                    errors.append(f"{rel}: {type(exc).__name__}")
+                continue
+            traversable_dirs.append(name)
+        dirs[:] = traversable_dirs
         for name in sorted(files):
             path = current_path / name
             rel = path.relative_to(root).as_posix()
@@ -178,7 +195,7 @@ def inventory(root):
                 return found, errors
             try:
                 if path.is_symlink():
-                    found[rel] = {"kind": "symlink"}
+                    found[rel] = {"kind": "symlink", "target": os.readlink(path)}
                     continue
                 stat = path.stat()
                 if not path.is_file():
