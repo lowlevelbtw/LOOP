@@ -35,30 +35,51 @@ def gate_document(record):
     return f"# Test report\n\n```loop-gate\n{payload}\n```\n"
 
 
+def finding_record(item_id, severity, status, **overrides):
+    """Build a fully described finding for gate-behavior tests."""
+    record = {
+        "id": item_id,
+        "severity": severity,
+        "status": status,
+        "location": "loop-audit/SKILL.md: workflow section",
+        "evidence": "The persisted instruction was re-read.",
+        "impact": "The omission can make an execution outcome unreliable.",
+        "recommended_action": "Correct the documented workflow and add a regression.",
+        "safe_to_fix": True,
+        "preservation_note": "Preserve existing scope and user-authored content.",
+    }
+    record.update(overrides)
+    return record
+
+
 def valid_record():
-    """Return a minimal record that satisfies the COMPLETED gate."""
+    """Return a fully described record that satisfies the COMPLETED gate."""
     return {
         "status": "COMPLETED",
         "scope_areas": [
             {
                 "name": "Main area",
+                "why": "It contains the primary workflow under review.",
+                "location": "loop-audit/SKILL.md",
+                "evidence": "The complete workflow section was read.",
                 "material": True,
                 "reviewed": True,
                 "accessible": True,
                 "excluded": False,
             }
         ],
-        "strengths": [{"id": "STR-001"}],
+        "strengths": [{
+            "id": "STR-001",
+            "location": "loop-audit/SKILL.md: safety section",
+            "evidence": "The approval boundary is explicitly stated.",
+            "preserve": "Keep the explicit user-consent requirement.",
+        }],
         "checks": [
-            {"name": "Acceptance", "material": True, "status": "PASSED"}
+            {"name": "Acceptance", "material": True, "status": "PASSED",
+             "evidence": "The required acceptance check passed."}
         ],
         "findings": [
-            {
-                "id": "LOOP-001",
-                "severity": "Medium",
-                "status": "ACCEPTED_BY_USER",
-                "user_accepted": True,
-            }
+            finding_record("LOOP-001", "Medium", "ACCEPTED_BY_USER", user_accepted=True)
         ],
     }
 
@@ -77,25 +98,13 @@ class ValidatorTests(unittest.TestCase):
     def test_accept_verified_and_not_applicable_critical_findings(self):
         record = valid_record()
         record["findings"] = [
-            {
-                "id": "LOOP-001",
-                "severity": "Critical",
-                "status": "NOT_APPLICABLE",
-            },
-            {
-                "id": "LOOP-002",
-                "severity": "High",
-                "status": "VERIFIED",
-                "fresh_read_evidence": "Re-read section 2 on disk.",
-                "falsification_check": "A counterexample did not reproduce.",
-            },
-            {
-                "id": "LOOP-003",
-                "severity": "Medium",
-                "status": "VERIFIED",
-                "fresh_read_evidence": "Re-read section 3 on disk.",
-                "falsification_check": "The regression case passed.",
-            },
+            finding_record("LOOP-001", "Critical", "NOT_APPLICABLE"),
+            finding_record("LOOP-002", "High", "VERIFIED",
+                           fresh_read_evidence="Re-read section 2 on disk.",
+                           falsification_check="A counterexample did not reproduce."),
+            finding_record("LOOP-003", "Medium", "VERIFIED",
+                           fresh_read_evidence="Re-read section 3 on disk.",
+                           falsification_check="The regression case passed."),
         ]
         self.assertEqual(VALIDATOR.validate(record), [])
 
@@ -134,7 +143,7 @@ class ValidatorTests(unittest.TestCase):
         for severity in ("Critical", "High"):
             record = valid_record()
             record["findings"] = [
-                {"id": "LOOP-001", "severity": severity, "status": "OPEN"}
+                finding_record("LOOP-001", severity, "OPEN")
             ]
             with self.subTest(severity=severity):
                 self.assert_rejected(record, f"unresolved {severity} finding")
@@ -144,12 +153,7 @@ class ValidatorTests(unittest.TestCase):
             for finding_status in ("FIXED_UNVERIFIED", "ACCEPTED_BY_USER"):
                 record = valid_record()
                 record["findings"] = [
-                    {
-                        "id": "LOOP-001",
-                        "severity": severity,
-                        "status": finding_status,
-                        "user_accepted": True,
-                    }
+                    finding_record("LOOP-001", severity, finding_status, user_accepted=True)
                 ]
                 with self.subTest(severity=severity, status=finding_status):
                     self.assert_rejected(record, f"unresolved {severity} finding")
@@ -165,7 +169,7 @@ class ValidatorTests(unittest.TestCase):
     def test_reject_verified_finding_without_evidence(self):
         record = valid_record()
         record["findings"] = [
-            {"id": "LOOP-001", "severity": "Low", "status": "VERIFIED"}
+            finding_record("LOOP-001", "Low", "VERIFIED")
         ]
         self.assert_rejected(record, "fresh_read_evidence")
 
@@ -173,13 +177,8 @@ class ValidatorTests(unittest.TestCase):
         record = valid_record()
         record["status"] = "INCOMPLETE"
         record["findings"] = [
-            {
-                "id": "LOOP-001",
-                "severity": "Low",
-                "status": "VERIFIED",
-                "fresh_read_evidence": "   ",
-                "falsification_check": True,
-            }
+            finding_record("LOOP-001", "Low", "VERIFIED",
+                           fresh_read_evidence="   ", falsification_check=True)
         ]
         errors = VALIDATOR.validate(record)
         self.assertIn("fresh_read_evidence", "\n".join(errors))
@@ -250,7 +249,7 @@ class ValidatorTests(unittest.TestCase):
                 expected = "findings[0].id must match"
             elif case == "duplicate_finding":
                 record["findings"].append(
-                    {"id": "LOOP-001", "severity": "Low", "status": "OPEN"}
+                    finding_record("LOOP-001", "Low", "OPEN")
                 )
                 expected = "duplicate findings ID"
             elif case == "invalid_strength":
