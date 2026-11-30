@@ -25,3 +25,15 @@
 - Selected the MIT License.
 
 Live validation on Claude Code, Gemini CLI, and Codex CLI remains unverified.
+
+## Audit hardening — execution-engine-v0.1
+
+- Require each completed task to register a persisted work product; controller logs are no longer accepted as deliverables.
+- Make live \`status\` check work-product, acceptance, blocker, and defect evidence hashes; stale proof cannot continue to appear complete.
+- Invalidate completed downstream tasks during \`resume\` when a prerequisite loses valid completion evidence.
+- Support non-destructive plan merging and pre-start task updates with graph-wide cycle validation; preserve started task definitions.
+- Add an explicit diagnosed recovery route for failed or stale tasks while preserving the unchanged-argv retry rule and the manual reconciliation boundary for uncertain executions.
+- Enforce stagnation and cycle-cap stop states at command execution; reject intermediate symlink traversal and malformed argv.
+- Clarify that the approval ledger is caller-attested and cannot authenticate user consent; host integration must enforce the actual approval boundary.
+- Add regression coverage and align maintainer documentation, status templates, and validator vocabulary. The new regression suite remains **NOT RUN** until executed against this exact revision.
+
