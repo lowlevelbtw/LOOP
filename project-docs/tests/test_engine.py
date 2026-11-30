@@ -300,7 +300,8 @@ class EngineCase(unittest.TestCase):
         state = engine.load_state(self.root)
         self.assertEqual(state["tasks"]["a"]["status"], "COMPLETED")
         self.assertEqual(state["tasks"]["b"]["status"], "CANCELLED")
-        self.assertEqual(engine.status(self.root)["status"], "CANCELLED")
+        self.assertEqual(state["continuation"], "READY")
+        self.assertEqual(engine.status(self.root)["status"], "INCOMPLETE")
 
     def test_state_lock_fails_closed(self):
         lock = self.root / ".loop" / "engine.lock"
