@@ -322,11 +322,18 @@ class EngineCase(unittest.TestCase):
         ])
         def running(state):
             state["tasks"]["a"]["status"] = "RUNNING"
+            state["tasks"]["a"]["attempts"] = 1
+            state["executions"].append({
+                "id": "active-a", "task_id": "a", "status": "RUNNING",
+                "argv": self.python_command("print('active')"), "attempt": 1,
+                "idempotency_key": "active-a"
+            })
         engine.mutate(self.root, running)
         with self.assertRaisesRegex(RuntimeError, "interrupt its owning execution"):
             engine.cancel(self.root, "a")
         def ready(state):
             state["tasks"]["a"]["status"] = "COMPLETED"
+            state["executions"][-1]["status"] = "SUCCEEDED"
         engine.mutate(self.root, ready)
         engine.cancel(self.root, "b")
         state = engine.load_state(self.root)
