@@ -200,8 +200,12 @@ def validate_state_shape(state):
         raise ValueError("malformed LOOP state: objective must be a non-empty string")
     if not isinstance(state.get("execution_id"), str) or not state["execution_id"]:
         raise ValueError("malformed LOOP state: execution_id is required")
-    if not isinstance(state.get("continuation"), str):
-        raise ValueError("malformed LOOP state: continuation must be a string")
+    continuation_values = {"READY", "BLOCKED", "CANCELLED", "STAGNATED", "CYCLE_LIMIT_REACHED",
+                           "RECONCILED", "RECONCILED_WITH_UNCERTAINTY"}
+    if not isinstance(state.get("continuation"), str) or state["continuation"] not in continuation_values:
+        raise ValueError("malformed LOOP state: continuation is invalid")
+    if "continuation_before_blocked" in state and state["continuation_before_blocked"] not in continuation_values:
+        raise ValueError("malformed LOOP state: continuation_before_blocked is invalid")
     if not isinstance(state.get("workspace_identity", {}), dict):
         raise ValueError("malformed LOOP state: workspace_identity must be an object")
 
@@ -227,26 +231,36 @@ def validate_state_shape(state):
         attempts = task.get("attempts")
         if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 0:
             raise ValueError(f"malformed LOOP state: task {task_id} attempts are invalid")
+        criterion_ids = set()
         for criterion in task["acceptance"]:
             if (
                 not isinstance(criterion, dict)
                 or not isinstance(criterion.get("id"), str)
+                or not ID_RE.fullmatch(criterion.get("id", ""))
                 or not isinstance(criterion.get("criterion"), str)
                 or not criterion.get("criterion", "").strip()
                 or not isinstance(criterion.get("status"), str)
                 or criterion.get("status") not in criterion_statuses
             ):
                 raise ValueError(f"malformed LOOP state: task {task_id} has an invalid acceptance record")
+            if criterion["id"] in criterion_ids:
+                raise ValueError(f"malformed LOOP state: task {task_id} has duplicate acceptance IDs")
+            criterion_ids.add(criterion["id"])
+    objective_criterion_ids = set()
     for criterion in state["acceptance_criteria"]:
         if (
             not isinstance(criterion, dict)
             or not isinstance(criterion.get("id"), str)
+            or not ID_RE.fullmatch(criterion.get("id", ""))
             or not isinstance(criterion.get("criterion"), str)
             or not criterion.get("criterion", "").strip()
             or not isinstance(criterion.get("status"), str)
             or criterion.get("status") not in criterion_statuses
         ):
             raise ValueError("malformed LOOP state: global acceptance record is invalid")
+        if criterion["id"] in objective_criterion_ids:
+            raise ValueError("malformed LOOP state: global acceptance IDs are duplicated")
+        objective_criterion_ids.add(criterion["id"])
     for field in ("executions", "agent_executions", "checkpoints", "defects", "approvals", "blockers", "evidence", "iterations"):
         if any(not isinstance(item, dict) for item in state[field]):
             raise ValueError(f"malformed LOOP state: {field} entries must be objects")
