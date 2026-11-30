@@ -735,5 +735,87 @@ class EngineCase(unittest.TestCase):
         self.assertFalse((self.root / "ready-child.txt").exists())
 
 
+    def run_uncertain(self, command=None):
+        self.plan()
+        argv = command or self.python_command("import time; time.sleep(2)")
+        result = engine.run_task(
+            self.root, "write", argv, True, 1, "uncertain-attempt",
+            approval_reference="test-fixture-user-authorization"
+        )
+        self.assertEqual(result["status"], "RUN_UNCERTAIN")
+        self.assertEqual(engine.load_state(self.root)["tasks"]["write"]["status"], "RUN_UNCERTAIN")
+        return argv
+
+    def test_uncertain_applied_reconciliation_allows_work_registration(self):
+        argv = self.run_uncertain()
+        (self.root / "artifact.txt").write_text("the external effect is present", encoding="utf-8")
+        (self.root / "reconciliation.txt").write_text(
+            "Inspected the actual target state and confirmed the effect is present.",
+            encoding="utf-8"
+        )
+        result = engine.reconcile_uncertain_task(
+            self.root, "write", "APPLIED", "The intended effect is present and verified.",
+            "reconciliation.txt"
+        )
+        state = engine.load_state(self.root)
+        self.assertEqual(state["tasks"]["write"]["status"], "SUCCEEDED")
+        self.assertEqual(state["executions"][-1]["status"], "SUCCEEDED")
+        self.assertEqual(state["tasks"]["write"]["uncertain_reconciliation"]["outcome"], "APPLIED")
+        engine.mark_work(self.root, "write", "Registered the observed output", "artifact.txt")
+        engine.record_check(self.root, "write", "write-A1", "PASSED",
+                            "Re-read the output and confirmed the observed effect.", "artifact.txt")
+        engine.complete_task(self.root, "write")
+        self.assertEqual(engine.load_state(self.root)["tasks"]["write"]["status"], "COMPLETED")
+
+    def test_uncertain_not_applied_reconciliation_allows_only_confirmed_retry(self):
+        argv = self.run_uncertain()
+        (self.root / "reconciliation.txt").write_text(
+            "Inspected the target state; the intended effect is absent.",
+            encoding="utf-8"
+        )
+        engine.reconcile_uncertain_task(
+            self.root, "write", "NOT_APPLIED", "The effect is absent after inspection.",
+            "reconciliation.txt"
+        )
+        state = engine.load_state(self.root)
+        self.assertEqual(state["tasks"]["write"]["status"], "FAILED")
+        self.assertEqual(state["executions"][-1]["status"], "FAILED")
+        with self.assertRaisesRegex(PermissionError, "confirm-safe-retry"):
+            engine.run_task(
+                self.root, "write", argv, True, 5, "retry-without-confirmation",
+                retry=True, approval_reference="test-fixture-user-authorization"
+            )
+        retried = engine.run_task(
+            self.root, "write", argv, True, 5, "retry-after-reconciliation",
+            retry=True, confirm_safe_retry=True,
+            approval_reference="test-fixture-user-authorization"
+        )
+        self.assertEqual(retried["status"], "SUCCEEDED")
+
+    def test_tampered_uncertain_reconciliation_proof_restores_uncertain_state(self):
+        self.run_uncertain()
+        (self.root / "artifact.txt").write_text("observed output", encoding="utf-8")
+        proof = self.root / "reconciliation.txt"
+        proof.write_text("Inspected the actual target and confirmed the effect.", encoding="utf-8")
+        engine.reconcile_uncertain_task(
+            self.root, "write", "APPLIED", "The effect is present.",
+            "reconciliation.txt"
+        )
+        engine.mark_work(self.root, "write", "Registered observed output", "artifact.txt")
+        proof.write_text("The reconciliation assertion has been changed.", encoding="utf-8")
+        report = engine.status(self.root)
+        self.assertEqual(report["tasks"]["write"], "RUN_UNCERTAIN")
+        with self.assertRaisesRegex(ValueError, "requires manual reconciliation"):
+            engine.mark_work(self.root, "write", "Try to proceed", "artifact.txt")
+
+    def test_uncertain_reconciliation_requires_a_persisted_proof(self):
+        self.run_uncertain()
+        with self.assertRaises(ValueError):
+            engine.reconcile_uncertain_task(
+                self.root, "write", "APPLIED", "Effect was observed.", "missing-proof.txt"
+            )
+        self.assertEqual(engine.load_state(self.root)["tasks"]["write"]["status"], "RUN_UNCERTAIN")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
