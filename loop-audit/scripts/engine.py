@@ -736,14 +736,6 @@ def resume(root):
                     if task["status"] in {"VERIFIED", "COMPLETED"}:
                         task["status"] = "AWAITING_VERIFICATION"
             work_ev = task.get("work_evidence")
-            if work_ev and task["status"] == "COMPLETED":
-                try:
-                    path = safe_relative(root, work_ev["path"], must_exist=True)
-                    valid = digest_file(path) == work_ev["sha256"]
-                except (OSError, ValueError, KeyError):
-                    valid = False
-                if not valid:
-                    task["status"] = "AWAITING_VERIFICATION"
             if task["status"] == "COMPLETED" and not evidence_matches(root, work_ev or {}):
                 task["status"] = "AWAITING_VERIFICATION"
         for criterion in state["acceptance_criteria"]:
