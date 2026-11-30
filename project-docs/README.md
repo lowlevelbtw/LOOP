@@ -33,8 +33,9 @@ If shell or Python execution is unavailable, follow the Markdown workflow and di
 From the repository root, run:
 
 \`\`\`bash
+python3 -m unittest discover -v
+python3 project-docs/tests/test_helpers.py -v
 python3 -m unittest discover -s project-docs/tests -p 'test_engine.py' -v
-python3 -m unittest project-docs/tests/test_helpers.py -v
 python3 loop-audit/scripts/engine.py --help
 python3 loop-audit/scripts/engine.py run --help
 python3 loop-audit/scripts/validate_gate.py --help
