@@ -488,7 +488,7 @@ class EngineCase(unittest.TestCase):
         (self.root / "a.txt").write_text("A changed after completion", encoding="utf-8")
         live = engine.status(self.root)
         self.assertEqual(live["tasks"]["a"], "AWAITING_VERIFICATION")
-        self.assertEqual(live["tasks"]["b"], "AWAITING_VERIFICATION")
+        self.assertEqual(live["tasks"]["b"], "PENDING")
         report = engine.resume(self.root)
         self.assertIn("b", report["invalidated_dependent_tasks"])
         state = engine.load_state(self.root)
