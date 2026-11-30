@@ -23,6 +23,16 @@ FINDING_STATUSES = {
 SEVERITIES = {"Critical", "High", "Medium", "Low"}
 
 
+def _unique_json_object(pairs):
+    """Reject duplicate keys instead of silently accepting the last value."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
 def load_record(path):
     """Read exactly one fenced JSON gate record from a Markdown file."""
     raw_text = Path(path).read_text(encoding="utf-8")
@@ -33,7 +43,7 @@ def load_record(path):
         )
 
     try:
-        record = json.loads(blocks[0])
+        record = json.loads(blocks[0], object_pairs_hook=_unique_json_object)
     except json.JSONDecodeError as exc:
         raise ValueError(f"invalid JSON in loop-gate block: {exc}") from exc
 
@@ -228,6 +238,19 @@ def validate(record):
                 f"finding {finding.get('id', index)} uses ACCEPTED_BY_USER "
                 "without user_accepted: true"
             )
+
+        if finding_status == "ACCEPTED_BY_USER":
+            acceptance_reason = finding.get("user_acceptance_reason")
+            if not isinstance(acceptance_reason, str) or not acceptance_reason.strip():
+                errors.append(
+                    f"finding {finding.get('id', index)} requires non-empty user_acceptance_reason"
+                )
+        if finding_status == "NOT_APPLICABLE":
+            not_applicable_reason = finding.get("not_applicable_reason")
+            if not isinstance(not_applicable_reason, str) or not not_applicable_reason.strip():
+                errors.append(
+                    f"finding {finding.get('id', index)} requires non-empty not_applicable_reason"
+                )
 
         if status != "COMPLETED":
             continue
