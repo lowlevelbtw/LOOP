@@ -654,8 +654,8 @@ def complete_task(root, task_id):
             if work_ev:
                 task["status"] = "AWAITING_VERIFICATION"
                 stale["criterion"] = "WORK_OUTPUT"
-                return
-            raise ValueError("task requires an explicitly registered persisted work product; run mark-work first")
+            else:
+                raise ValueError("task requires an explicitly registered persisted work product; run mark-work first")
         for criterion in task["acceptance"]:
             ev = criterion.get("evidence") or {}
             try:
@@ -669,6 +669,8 @@ def complete_task(root, task_id):
                 task["status"] = "AWAITING_VERIFICATION"
                 stale["criterion"] = criterion["id"]
                 return
+        if stale["criterion"] == "WORK_OUTPUT":
+            return
         if any(state["tasks"][dep]["status"] != "COMPLETED" for dep in task["depends_on"]):
             raise ValueError("task dependencies are not completed")
         task["status"] = "COMPLETED"
