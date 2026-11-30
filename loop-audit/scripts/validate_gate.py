@@ -57,6 +57,8 @@ def _validate_id(item, pattern, field_name, index, seen, errors):
 
 def validate(record):
     """Return every schema or completion-gate error found in a record."""
+    if not isinstance(record, dict):
+        return ["loop-gate JSON must be an object"]
     errors = []
     status = record.get("status")
     if not isinstance(status, str) or status not in REPORT_STATUSES:
