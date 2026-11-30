@@ -175,8 +175,8 @@ def restore(manifest_path, expected_current_sha256):
     source = Path(manifest["source"])
     backup_path = Path(manifest["backup"])
 
-    # A restore manifest must be the helper-generated manifest inside one
-    # workspace-local backup snapshot, not an arbitrary caller-supplied JSON file.
+    # A restore manifest must be stored inside one workspace-local backup
+    # snapshot. This is a path/containment check, not cryptographic authentication.
     loop_dir = workspace / ".loop"
     backup_root_path = loop_dir / "backups"
     if loop_dir.is_symlink() or backup_root_path.is_symlink():
