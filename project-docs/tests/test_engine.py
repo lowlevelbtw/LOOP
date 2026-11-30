@@ -47,6 +47,7 @@ class EngineCase(unittest.TestCase):
         )
 
     def verify_write(self, status="PASSED"):
+        engine.mark_work(self.root, "write", "Registered the persisted task output", "artifact.txt")
         return engine.record_check(
             self.root, "write", "write-A1", status,
             "Re-read artifact.txt and compared it with the acceptance criterion.",
@@ -190,6 +191,9 @@ class EngineCase(unittest.TestCase):
     def test_rejects_pass_without_file_evidence(self):
         self.plan()
         self.run_write()
+        with self.assertRaisesRegex(ValueError, "mark-work"):
+            engine.record_check(self.root, "write", "write-A1", "PASSED", "model says passed")
+        engine.mark_work(self.root, "write", "Persisted output is now registered", "artifact.txt")
         with self.assertRaisesRegex(ValueError, "persisted"):
             engine.record_check(self.root, "write", "write-A1", "PASSED", "model says passed")
 
@@ -218,6 +222,7 @@ class EngineCase(unittest.TestCase):
     def test_verification_failure_requires_diagnosis_before_reopen(self):
         self.plan()
         self.run_write("bad")
+        engine.mark_work(self.root, "write", "Registered output for failed verification", "artifact.txt")
         engine.record_check(self.root, "write", "write-A1", "FAILED", "Observed wrong content.", "artifact.txt")
         task = engine.load_state(self.root)["tasks"]["write"]
         self.assertEqual(task["status"], "VERIFICATION_FAILED")
@@ -379,6 +384,8 @@ class EngineCase(unittest.TestCase):
         result = call("run", "--allow-execution", "--idempotency-key", "cli-run-1", "--approval-reference", "test-fixture-cli-approval", "cli", "--",
                       sys.executable, "-c", "from pathlib import Path; Path('result.txt').write_text('ok')")
         self.assertEqual(result.returncode, 0, result.stderr)
+        result = call("mark-work", "cli", "--summary", "Registered the persisted CLI output", "--path", "result.txt")
+        self.assertEqual(result.returncode, 0, result.stderr)
         result = call("check", "cli", "cli-A1", "--status", "PASSED", "--evidence", "Re-read result.txt", "--path", "result.txt")
         self.assertEqual(result.returncode, 0, result.stderr)
         result = call("complete", "cli")
@@ -388,6 +395,164 @@ class EngineCase(unittest.TestCase):
         result = call("status")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["result"]["status"], "COMPLETED")
+
+
+    def test_plan_merges_new_tasks_and_rejects_unsafe_redefinitions(self):
+        self.plan()
+        original_created = engine.load_state(self.root)["tasks"]["write"]["created_utc"]
+        merged = self.plan([
+            {"id": "write", "objective": "Write the expected result", "owner": "orchestrator",
+             "depends_on": [], "acceptance": ["artifact has expected contents"]},
+            {"id": "review", "objective": "Review the result", "owner": "reviewer",
+             "depends_on": ["write"], "acceptance": ["review evidence exists"]},
+        ])
+        self.assertEqual(merged["tasks"]["write"]["created_utc"], original_created)
+        self.assertEqual(merged["tasks"]["review"]["status"], "PENDING")
+        self.assertEqual(merged["task_order"], ["write", "review"])
+
+        path = self.root / "plan-change.json"
+        path.write_text(json.dumps({"tasks": [
+            {"id": "write", "objective": "Changed objective", "depends_on": [],
+             "acceptance": ["different criterion"]}
+        ]}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "task plan already exists|immutable"):
+            engine.add_plan(self.root, path)
+
+    def test_plan_merge_validates_cycles_across_existing_and_new_tasks(self):
+        self.plan([
+            {"id": "a", "objective": "A", "depends_on": [], "acceptance": ["a"]},
+        ])
+        path = self.root / "cycle-merge.json"
+        path.write_text(json.dumps({"tasks": [
+            {"id": "a", "objective": "A", "depends_on": ["b"], "acceptance": ["a"]},
+            {"id": "b", "objective": "B", "depends_on": ["a"], "acceptance": ["b"]},
+        ]}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "cycle"):
+            engine.add_plan(self.root, path)
+
+    def test_changed_failed_command_requires_explicit_reopen_not_retry(self):
+        self.plan()
+        failed = engine.run_task(
+            self.root, "write", self.python_command("raise SystemExit(5)"),
+            True, 5, "bad-command", approval_reference="test-fixture-user-authorization"
+        )
+        self.assertEqual(failed["status"], "FAILED")
+        repaired_command = self.python_command(
+            "from pathlib import Path; Path('artifact.txt').write_text('repaired')"
+        )
+        with self.assertRaisesRegex(ValueError, "differs from failed attempt"):
+            engine.run_task(
+                self.root, "write", repaired_command, True, 5,
+                "changed-without-reopen", True, True, "test-fixture-user-authorization"
+            )
+        engine.reopen_task(self.root, "write", "The first command failed before producing the expected file",
+                           "Exit code 5; reviewed the failed command output")
+        repaired = engine.run_task(
+            self.root, "write", repaired_command, True, 5,
+            "changed-after-diagnosis", approval_reference="test-fixture-user-authorization"
+        )
+        self.assertEqual(repaired["status"], "SUCCEEDED")
+        self.assertEqual(engine.load_state(self.root)["tasks"]["write"]["attempts"], 2)
+
+    def test_status_detects_changed_work_product_without_resume(self):
+        self.plan()
+        self.run_write()
+        self.verify_write()
+        engine.complete_task(self.root, "write")
+        (self.root / "artifact.txt").write_text("tampered after completion", encoding="utf-8")
+        report = engine.status(self.root)
+        self.assertEqual(report["status"], "INCOMPLETE")
+        self.assertEqual(report["tasks"]["write"], "AWAITING_VERIFICATION")
+
+    def test_resume_invalidates_completed_dependents_when_parent_evidence_changes(self):
+        self.plan([
+            {"id": "a", "objective": "Produce A", "depends_on": [], "acceptance": ["A is valid"]},
+            {"id": "b", "objective": "Produce B from A", "depends_on": ["a"], "acceptance": ["B is valid"]},
+        ])
+        for task_id in ("a", "b"):
+            artifact = self.root / f"{task_id}.txt"
+            artifact.write_text(f"{task_id} output", encoding="utf-8")
+            def finish_task(state, task_id=task_id, artifact=artifact):
+                task = state["tasks"][task_id]
+                relative = artifact.name
+                proof = {"description": "Persisted output", "path": relative,
+                         "sha256": engine.digest_file(artifact), "recorded_utc": engine.utc_now()}
+                task["work_evidence"] = proof
+                task["acceptance"][0]["status"] = "PASSED"
+                task["acceptance"][0]["evidence"] = proof
+                task["status"] = "COMPLETED"
+            engine.mutate(self.root, finish_task)
+        (self.root / "a.txt").write_text("A changed after completion", encoding="utf-8")
+        live = engine.status(self.root)
+        self.assertEqual(live["tasks"]["a"], "AWAITING_VERIFICATION")
+        self.assertEqual(live["tasks"]["b"], "AWAITING_VERIFICATION")
+        report = engine.resume(self.root)
+        self.assertIn("b", report["invalidated_dependent_tasks"])
+        state = engine.load_state(self.root)
+        self.assertEqual(state["tasks"]["a"]["status"], "AWAITING_VERIFICATION")
+        self.assertEqual(state["tasks"]["b"]["status"], "PENDING")
+        self.assertIsNone(state["tasks"]["b"].get("work_evidence"))
+        self.assertEqual(state["tasks"]["b"]["acceptance"][0]["status"], "NOT RUN")
+
+    def test_status_reopens_stale_blocker_proof_before_resume(self):
+        result = engine.record_blocker(self.root, "Waiting for permission", "Request permission")
+        proof = self.root / "blocker-proof.txt"
+        proof.write_text("permission received", encoding="utf-8")
+        engine.resolve_blocker(self.root, result["record"]["id"], "Permission received", "blocker-proof.txt")
+        self.assertEqual(engine.status(self.root)["status"], "INCOMPLETE")
+        proof.write_text("changed", encoding="utf-8")
+        report = engine.status(self.root)
+        self.assertEqual(report["status"], "BLOCKED")
+        self.assertEqual(report["blockers"][0]["status"], "OPEN")
+
+    def test_status_reopens_stale_defect_proof_before_resume(self):
+        engine.note_defect(self.root, "DEF-STATUS", "High", "Failed output check", "Bad result was observed")
+        proof = self.root / "defect-proof.txt"
+        proof.write_text("re-read and regression passed", encoding="utf-8")
+        engine.resolve_defect(self.root, "DEF-STATUS", "Wrong output", "Corrected output",
+                              "Re-read saved output and reran test", "defect-proof.txt")
+        self.assertEqual(engine.status(self.root)["open_or_unverified_defects"], [])
+        proof.write_text("altered proof", encoding="utf-8")
+        self.assertEqual(engine.status(self.root)["status"], "INCOMPLETE")
+        self.assertEqual(engine.status(self.root)["open_or_unverified_defects"], ["DEF-STATUS"])
+
+    def test_stagnation_and_cycle_cap_prevent_new_execution(self):
+        self.plan()
+        for _ in range(3):
+            engine.observe(self.root)
+        with self.assertRaisesRegex(RuntimeError, "continuation is STAGNATED"):
+            self.run_write(key="blocked-after-stagnation")
+        engine.mutate(self.root, lambda state: state.update({"continuation": "CYCLE_LIMIT_REACHED"}))
+        with self.assertRaisesRegex(RuntimeError, "continuation is CYCLE_LIMIT_REACHED"):
+            self.run_write(key="blocked-after-cycle-cap")
+
+    def test_safe_relative_rejects_intermediate_symlink_traversal(self):
+        outside = self.root.parent / (self.root.name + "-outside")
+        outside.mkdir()
+        (outside / "proof.txt").write_text("outside", encoding="utf-8")
+        link = self.root / "linked-dir"
+        try:
+            link.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink creation is unavailable on this host")
+        try:
+            with self.assertRaisesRegex(ValueError, "symlinks"):
+                engine.safe_relative(self.root, "linked-dir/proof.txt", must_exist=True)
+        finally:
+            link.unlink()
+            (outside / "proof.txt").unlink()
+            outside.rmdir()
+
+    def test_rejects_malformed_argv_and_idempotency_key(self):
+        self.plan()
+        for argv in ([], ["", "arg"], ["python", "bad\u0000arg"], ["python", 7]):
+            with self.subTest(argv=argv):
+                with self.assertRaises(ValueError):
+                    engine.run_task(self.root, "write", argv, True, 5, "invalid-argv",
+                                    approval_reference="test-fixture-user-authorization")
+        with self.assertRaises(ValueError):
+            engine.run_task(self.root, "write", self.python_command("pass"), True, 5, " ",
+                            approval_reference="test-fixture-user-authorization")
 
 
 if __name__ == "__main__":
