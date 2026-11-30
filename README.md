@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Agent%20Skills-open%20format-6c63ff?style=flat-square" alt="Agent Skills format">
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License">
   <img src="https://img.shields.io/badge/Python%20helpers-3.8%2B-3776AB?style=flat-square" alt="Python 3.8 or later">
-  <img src="https://img.shields.io/badge/engine%20tests-53%2F53-success?style=flat-square" alt="53 of 53 execution engine tests passed">
+  <img src="https://img.shields.io/badge/engine%20tests-67%2F67-success?style=flat-square" alt="67 of 67 execution engine tests passed">
 </p>
 
 <div align="center">
@@ -120,10 +120,10 @@ Full details: [`safety-and-permissions.md`](loop-audit/references/safety-and-per
 Install the skill with the Skills CLI:
 
 ```bash
-npx skills add lowlevelbtw/LOOP --skill loop-audit
+npx skills add https://github.com/lowlevelbtw/LOOP/tree/execution-engine-v0.1/loop-audit
 ```
 
-Choose the agent and install scope when prompted. To install manually, copy **only** `loop-audit/` into the host's skills directory. `project-docs/` is maintainer material, not part of the skill.
+This execution-engine preview is on `execution-engine-v0.1`, not the default `main` branch. The direct skill URL above selects the preview branch; the shorthand `lowlevelbtw/LOOP` installs from the default branch instead. To install manually, copy **only** `loop-audit/` into the host's skills directory. `project-docs/` is maintainer material, not part of the skill.
 
 ## Invoke
 
@@ -161,7 +161,7 @@ python3 loop-audit/scripts/snapshot_helper.py --help
 sha256sum -c project-docs/integrity/SHA256SUMS
 ```
 
-**Audit status:** the branch now defines 53 execution-engine tests and 30 helper tests (83 total). The latest branch CI run executed all 83 tests successfully, then ran the helper suite independently (30 passed), compiled all scripts/tests, checked every engine subcommand and helper CLI, rejected the invalid completion fixture with exit code 2, and verified the integrity manifest after its latest refresh. Live Claude Code, Gemini CLI, and Codex CLI tests remain **NOT RUN**. The checksum manifest lives under `project-docs/integrity/`.
+**Audit status:** the branch currently has 67 execution-engine tests and 36 helper tests (103 total). The validation workflow covers both suites, compilation, every engine subcommand, helper CLI usage, rejection of an invalid completion fixture, and the SHA256 integrity manifest. Live Claude Code, Gemini CLI, and Codex CLI tests remain **NOT RUN**. Check the repository's Actions tab for the latest run result. The checksum manifest lives under `project-docs/integrity/`.
 
 ## Compatibility
 
