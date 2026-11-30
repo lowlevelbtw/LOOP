@@ -2,7 +2,7 @@
 
 ## Result
 
-- **Status:** `COMPLETED | INCOMPLETE | BLOCKED`
+- **Status:** `COMPLETED | INCOMPLETE | BLOCKED | CANCELLED`
 - **Deliverable:**
 - **Version or hash:**
 - **Date:**
