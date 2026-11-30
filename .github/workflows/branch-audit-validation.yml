@@ -1,9 +1,11 @@
-name: Branch audit validation
+name: LOOP validation
 
 on:
   push:
     branches:
+      - main
       - execution-engine-v0.1
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,7 +14,7 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out audited branch
+      - name: Check out repository
         uses: actions/checkout@v4
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -20,7 +22,7 @@ jobs:
           python-version: "3.13"
       - name: Discover and run all tests
         run: python -m unittest discover -v
-      - name: Run requested helper suite explicitly
+      - name: Run helper suite explicitly
         run: python project-docs/tests/test_helpers.py -v
       - name: Compile all scripts and tests
         run: |
@@ -30,7 +32,7 @@ jobs:
             loop-audit/scripts/validate_gate.py \
             project-docs/tests/test_engine.py \
             project-docs/tests/test_helpers.py
-      - name: Check CLI help
+      - name: Check engine and helper CLI help
         run: |
           python loop-audit/scripts/engine.py --help
           for command in init plan status observe resume run mark-work check complete reopen agent-result cancel defect resolve-defect approve block resolve-blocker; do
@@ -40,15 +42,15 @@ jobs:
           python loop-audit/scripts/snapshot_helper.py --help
           python loop-audit/scripts/snapshot_helper.py backup --help
           python loop-audit/scripts/snapshot_helper.py restore --help
-      - name: Assert invalid completion fixture is rejected
+      - name: Reject invalid completion fixture
         run: |
           set +e
           python loop-audit/scripts/validate_gate.py project-docs/tests/invalid-completed-example.md --format json
           code=$?
           set -e
           test "$code" -eq 2
-      - name: Show SHA256 values for recently edited files
+      - name: Show manifest target hashes for diagnosis
         run: |
-          sha256sum README.md loop-audit/SKILL.md loop-audit/scripts/engine.py project-docs/README.md project-docs/tests/test_engine.py project-docs/tests/acceptance-scenarios.md project-docs/__init__.py project-docs/tests/__init__.py
+          sha256sum $(sed 's/^[[:xdigit:]]\{64\}  //' project-docs/integrity/SHA256SUMS)
       - name: Verify repository integrity manifest
         run: sha256sum -c project-docs/integrity/SHA256SUMS
