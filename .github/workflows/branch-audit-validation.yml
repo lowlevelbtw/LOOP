@@ -1,0 +1,51 @@
+name: Branch audit validation
+
+on:
+  push:
+    branches:
+      - execution-engine-v0.1
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out audited branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Discover and run all tests
+        run: python -m unittest discover -v
+      - name: Run requested helper suite explicitly
+        run: python project-docs/tests/test_helpers.py -v
+      - name: Compile all scripts and tests
+        run: |
+          python -m py_compile \
+            loop-audit/scripts/engine.py \
+            loop-audit/scripts/snapshot_helper.py \
+            loop-audit/scripts/validate_gate.py \
+            project-docs/tests/test_engine.py \
+            project-docs/tests/test_helpers.py
+      - name: Check CLI help
+        run: |
+          python loop-audit/scripts/engine.py --help
+          for command in init plan status observe resume run mark-work check complete reopen agent-result cancel defect resolve-defect approve block resolve-blocker; do
+            python loop-audit/scripts/engine.py "$command" --help >/dev/null
+          done
+          python loop-audit/scripts/validate_gate.py --help
+          python loop-audit/scripts/snapshot_helper.py --help
+          python loop-audit/scripts/snapshot_helper.py backup --help
+          python loop-audit/scripts/snapshot_helper.py restore --help
+      - name: Assert invalid completion fixture is rejected
+        run: |
+          set +e
+          python loop-audit/scripts/validate_gate.py project-docs/tests/invalid-completed-example.md --format json
+          code=$?
+          set -e
+          test "$code" -eq 2
+      - name: Verify repository integrity manifest
+        run: sha256sum -c project-docs/integrity/SHA256SUMS
