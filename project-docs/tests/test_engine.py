@@ -21,7 +21,6 @@ class EngineCase(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         engine.init(self.root, "Complete a bounded local task", ["The final output is correct"])
-        engine.record_approval(self.root, "EXECUTE_LOCAL_COMMAND", "task:write", "test-fixture-user-authorization")
 
     def tearDown(self):
         self.temp.cleanup()
@@ -38,10 +37,20 @@ class EngineCase(unittest.TestCase):
     def python_command(self, source):
         return [sys.executable, "-c", source]
 
+    def approve_command(self, task_id, argv, reference="test-fixture-user-authorization"):
+        fingerprint = engine.argv_fingerprint(argv)
+        engine.record_approval(
+            self.root, "EXECUTE_LOCAL_COMMAND", f"task:{task_id}", reference, fingerprint
+        )
+        return fingerprint
+
     def run_write(self, content="verified output", **kwargs):
+        argv = self.python_command(
+            "from pathlib import Path; Path('artifact.txt').write_text(" + repr(content) + ")"
+        )
+        self.approve_command("write", argv)
         return engine.run_task(
-            self.root, "write",
-            self.python_command("from pathlib import Path; Path('artifact.txt').write_text(" + repr(content) + ")"),
+            self.root, "write", argv,
             True, 10, kwargs.get("key", "write-once"), kwargs.get("retry", False),
             kwargs.get("confirm", False), "test-fixture-user-authorization"
         )
@@ -140,13 +149,17 @@ class EngineCase(unittest.TestCase):
     def test_rejects_duplicate_idempotency_key(self):
         self.plan()
         self.run_write()
+        repeated_command = self.python_command("print('repeat')")
+        self.approve_command("write", repeated_command)
         with self.assertRaisesRegex(ValueError, "already been used"):
-            engine.run_task(self.root, "write", self.python_command("print('repeat')"), True, 5, "write-once", approval_reference="test-fixture-user-authorization")
+            engine.run_task(self.root, "write", repeated_command, True, 5, "write-once", approval_reference="test-fixture-user-authorization")
 
     def test_output_logs_are_bounded_and_keep_the_tail(self):
         self.plan()
+        command = self.python_command("print('A' * 70000 + 'TAIL-MARKER')")
+        self.approve_command("write", command)
         result = engine.run_task(
-            self.root, "write", self.python_command("print('A' * 70000 + 'TAIL-MARKER')"),
+            self.root, "write", command,
             True, 10, "bounded-log-1", approval_reference="test-fixture-user-authorization"
         )
         log_path = self.root / result["stdout"]
@@ -240,6 +253,7 @@ class EngineCase(unittest.TestCase):
     def test_retries_only_a_failed_process_after_explicit_confirmation(self):
         self.plan()
         command = self.python_command("raise SystemExit(4)")
+        self.approve_command("write", command)
         first = engine.run_task(self.root, "write", command, True, 5, "attempt-1", approval_reference="test-fixture-user-authorization")
         self.assertEqual(first["status"], "FAILED")
         with self.assertRaises(PermissionError):
@@ -251,15 +265,21 @@ class EngineCase(unittest.TestCase):
     def test_successful_command_cannot_be_retried_as_a_side_effect(self):
         self.plan()
         self.run_write()
+        another_command = self.python_command("print('again')")
+        self.approve_command("write", another_command)
         with self.assertRaisesRegex(ValueError, "only for a task whose command execution failed"):
-            engine.run_task(self.root, "write", self.python_command("print('again')"), True, 5, "attempt-2", True, True, "test-fixture-user-authorization")
+            engine.run_task(self.root, "write", another_command, True, 5, "attempt-2", True, True, "test-fixture-user-authorization")
 
     def test_timeout_becomes_uncertain_and_is_not_retried(self):
         self.plan()
-        result = engine.run_task(self.root, "write", self.python_command("import time; time.sleep(3)"), True, 1, "timeout-1", approval_reference="test-fixture-user-authorization")
+        timeout_command = self.python_command("import time; time.sleep(3)")
+        self.approve_command("write", timeout_command)
+        result = engine.run_task(self.root, "write", timeout_command, True, 1, "timeout-1", approval_reference="test-fixture-user-authorization")
         self.assertEqual(result["status"], "RUN_UNCERTAIN")
+        retry_command = self.python_command("print('retry')")
+        self.approve_command("write", retry_command)
         with self.assertRaisesRegex(ValueError, "previous execution is uncertain"):
-            engine.run_task(self.root, "write", self.python_command("print('retry')"), True, 5, "timeout-2", True, True, "test-fixture-user-authorization")
+            engine.run_task(self.root, "write", retry_command, True, 5, "timeout-2", True, True, "test-fixture-user-authorization")
 
     def test_resume_reconciles_running_task_without_blind_rerun(self):
         self.plan()
@@ -392,9 +412,14 @@ class EngineCase(unittest.TestCase):
                                   capture_output=True, text=True, check=False)
         result = call("plan", str(plan))
         self.assertEqual(result.returncode, 0, result.stderr)
-        engine.record_approval(self.root, "EXECUTE_LOCAL_COMMAND", "task:cli", "test-fixture-cli-approval")
+        cli_command = [sys.executable, "-c", "from pathlib import Path; Path('result.txt').write_text('ok')"]
+        fingerprint = engine.argv_fingerprint(cli_command)
+        approval = call("approve", "--action", "EXECUTE_LOCAL_COMMAND", "--scope", "task:cli",
+                        "--approval-reference", "test-fixture-cli-approval",
+                        "--command-fingerprint", fingerprint)
+        self.assertEqual(approval.returncode, 0, approval.stderr)
         result = call("run", "--allow-execution", "--idempotency-key", "cli-run-1", "--approval-reference", "test-fixture-cli-approval", "cli", "--",
-                      sys.executable, "-c", "from pathlib import Path; Path('result.txt').write_text('ok')")
+                      *cli_command)
         self.assertEqual(result.returncode, 0, result.stderr)
         result = call("mark-work", "cli", "--summary", "Registered the persisted CLI output", "--path", "result.txt")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -445,14 +470,17 @@ class EngineCase(unittest.TestCase):
 
     def test_changed_failed_command_requires_explicit_reopen_not_retry(self):
         self.plan()
+        first_command = self.python_command("raise SystemExit(5)")
+        self.approve_command("write", first_command)
         failed = engine.run_task(
-            self.root, "write", self.python_command("raise SystemExit(5)"),
+            self.root, "write", first_command,
             True, 5, "bad-command", approval_reference="test-fixture-user-authorization"
         )
         self.assertEqual(failed["status"], "FAILED")
         repaired_command = self.python_command(
             "from pathlib import Path; Path('artifact.txt').write_text('repaired')"
         )
+        self.approve_command("write", repaired_command)
         with self.assertRaisesRegex(ValueError, "differs from failed attempt"):
             engine.run_task(
                 self.root, "write", repaired_command, True, 5,
@@ -613,10 +641,10 @@ class EngineCase(unittest.TestCase):
         ])
         def finish(task_id, key):
             ref = f"approval-{key}"
-            engine.record_approval(self.root, "EXECUTE_LOCAL_COMMAND", f"task:{task_id}", ref)
             command = self.python_command(
                 f"from pathlib import Path; Path('{task_id}.txt').write_text('{task_id} output')"
             )
+            self.approve_command(task_id, command, ref)
             result = engine.run_task(
                 self.root, task_id, command, True, 5, f"idempotency-{key}",
                 approval_reference=ref
@@ -650,8 +678,8 @@ class EngineCase(unittest.TestCase):
         self.assertEqual(state["tasks"]["c"]["status"], "PENDING")
         self.assertNotEqual(state["continuation"], "CANCELLED")
         ref = "approval-independent-b"
-        engine.record_approval(self.root, "EXECUTE_LOCAL_COMMAND", "task:b", ref)
         command = self.python_command("from pathlib import Path; Path('b.txt').write_text('B output')")
+        self.approve_command("b", command, ref)
         result = engine.run_task(self.root, "b", command, True, 5, "independent-b-run",
                                  approval_reference=ref)
         self.assertEqual(result["status"], "SUCCEEDED")
@@ -707,10 +735,10 @@ class EngineCase(unittest.TestCase):
 
         def finish_task(task_id, key):
             approval = f"approval-{key}"
-            engine.record_approval(self.root, "EXECUTE_LOCAL_COMMAND", f"task:{task_id}", approval)
             command = self.python_command(
                 f"from pathlib import Path; Path('{task_id}.txt').write_text('{task_id} output')"
             )
+            self.approve_command(task_id, command, approval)
             result = engine.run_task(
                 self.root, task_id, command, True, 5, f"run-{key}",
                 approval_reference=approval
@@ -735,10 +763,10 @@ class EngineCase(unittest.TestCase):
             engine.complete_task(self.root, "completed-child")
 
         approval = "approval-ready-child"
-        engine.record_approval(self.root, "EXECUTE_LOCAL_COMMAND", "task:ready-child", approval)
         command = self.python_command(
             "from pathlib import Path; Path('ready-child.txt').write_text('must not run')"
         )
+        self.approve_command("ready-child", command, approval)
         with self.assertRaisesRegex(ValueError, "not READY"):
             engine.run_task(self.root, "ready-child", command, True, 5, "run-ready-child",
                             approval_reference=approval)
@@ -748,6 +776,7 @@ class EngineCase(unittest.TestCase):
     def run_uncertain(self, command=None):
         self.plan()
         argv = command or self.python_command("import time; time.sleep(2)")
+        self.approve_command("write", argv)
         result = engine.run_task(
             self.root, "write", argv, True, 1, "uncertain-attempt",
             approval_reference="test-fixture-user-authorization"
