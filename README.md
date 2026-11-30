@@ -152,7 +152,8 @@ The controller and helpers use the Python 3 standard library only (Python 3.8+).
 Run local checks from the repository root:
 
 ```bash
-python3 -m unittest project-docs/tests/test_helpers.py -v
+python3 -m unittest discover -v
+python3 project-docs/tests/test_helpers.py -v
 python3 -m unittest discover -s project-docs/tests -p 'test_engine.py' -v
 python3 loop-audit/scripts/engine.py --help
 python3 loop-audit/scripts/validate_gate.py --help
