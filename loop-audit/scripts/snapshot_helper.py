@@ -23,17 +23,31 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def reject_symlink_components(root, path, label):
+    """Reject lexical traversal and symlinks in every component below root."""
+    root = Path(root).resolve(strict=True)
+    path = Path(path)
+    try:
+        relative = path.relative_to(root)
+    except ValueError as exc:
+        raise ValueError(f"{label} must remain inside its permitted directory") from exc
+    if not relative.parts or any(part in {"", ".", ".."} for part in relative.parts):
+        raise ValueError(f"{label} contains an invalid path component")
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError(f"{label} path cannot traverse symlinks")
+    return current
+
+
 def safe_source(workspace, source):
     """Resolve a regular source file and ensure it stays inside the workspace."""
-    workspace_path = Path(workspace).resolve()
+    workspace_path = Path(workspace).resolve(strict=True)
     source_path = Path(source)
     if not source_path.is_absolute():
         source_path = workspace_path / source_path
-
-    # Check the lexical path first; resolve() would hide a final-component symlink.
-    if source_path.is_symlink():
-        raise ValueError("source must not be a symlink")
-
+    source_path = reject_symlink_components(workspace_path, source_path, "source")
     resolved_source = source_path.resolve(strict=True)
     if not resolved_source.is_file() or resolved_source.is_symlink():
         raise ValueError("source must be an existing regular file, not a symlink")
@@ -152,15 +166,16 @@ def restore(manifest_path, expected_current_sha256):
     source = Path(manifest["source"])
     backup_path = Path(manifest["backup"])
 
-    # Manifest paths are untrusted; re-check containment and symlinks at restore time.
-    if source.is_symlink():
-        raise ValueError("source is a symlink; refusing restore")
+    # Manifest paths are untrusted; reject symlinks in every source component.
     try:
+        source = reject_symlink_components(
+            workspace, source if source.is_absolute() else workspace / source, "source"
+        )
         resolved_source = source.resolve(strict=True)
         relative_source = resolved_source.relative_to(workspace)
     except (OSError, ValueError) as exc:
         raise ValueError(
-            "source is missing or outside the recorded workspace; refusing restore"
+            "source is missing, symlinked, or outside the recorded workspace; refusing restore"
         ) from exc
 
     if ".loop" in relative_source.parts:
@@ -176,8 +191,7 @@ def restore(manifest_path, expected_current_sha256):
     try:
         backup_root = backup_root_path.resolve(strict=True)
         backup_root.relative_to(workspace)
-        if backup_path.is_symlink():
-            raise ValueError("backup is a symlink; refusing restore")
+        backup_path = reject_symlink_components(backup_root, backup_path, "backup")
         resolved_backup = backup_path.resolve(strict=True)
         resolved_backup.relative_to(backup_root)
     except (OSError, ValueError) as exc:
