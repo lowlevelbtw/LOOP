@@ -279,6 +279,45 @@ class ValidatorTests(unittest.TestCase):
         self.assertIn("unresolved High finding LOOP-001", result.stdout)
 
 
+    def test_reject_missing_review_metadata(self):
+        cases = (
+            ("scope_areas", 0, "why", "scope_areas[0].why"),
+            ("scope_areas", 0, "location", "scope_areas[0].location"),
+            ("scope_areas", 0, "evidence", "scope_areas[0].evidence"),
+            ("strengths", 0, "preserve", "strengths[0].preserve"),
+            ("findings", 0, "impact", "findings[0].impact"),
+            ("findings", 0, "recommended_action", "findings[0].recommended_action"),
+            ("findings", 0, "preservation_note", "findings[0].preservation_note"),
+        )
+        for collection, index, field, expected in cases:
+            record = valid_record()
+            record[collection][index].pop(field)
+            with self.subTest(collection=collection, field=field):
+                self.assert_rejected(record, expected)
+
+    def test_reject_non_boolean_safe_to_fix(self):
+        record = valid_record()
+        record["findings"][0]["safe_to_fix"] = "yes"
+        self.assert_rejected(record, "safe_to_fix must be a boolean")
+
+    def test_ran_checks_require_evidence_even_for_noncompleted_reports(self):
+        record = valid_record()
+        record["status"] = "INCOMPLETE"
+        record["checks"][0]["status"] = "FAILED"
+        record["checks"][0].pop("evidence")
+        self.assert_rejected(record, "requires non-empty evidence")
+
+    def test_not_run_checks_do_not_require_evidence(self):
+        record = valid_record()
+        record["status"] = "INCOMPLETE"
+        record["checks"][0]["status"] = "NOT RUN"
+        record["checks"][0].pop("evidence")
+        self.assertEqual(VALIDATOR.validate(record), [])
+
+    def test_validate_rejects_non_object_records(self):
+        self.assertIn("loop-gate JSON must be an object", "\n".join(VALIDATOR.validate([])))
+
+
 class SnapshotTests(unittest.TestCase):
     """Test snapshot integrity, containment, symlink, and rollback safeguards."""
 
