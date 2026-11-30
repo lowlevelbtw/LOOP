@@ -318,6 +318,15 @@ class ValidatorTests(unittest.TestCase):
         self.assertIn("loop-gate JSON must be an object", "\n".join(VALIDATOR.validate([])))
 
 
+    def test_completed_requires_at_least_one_material_area_and_check(self):
+        record = valid_record()
+        record["scope_areas"][0]["material"] = False
+        self.assert_rejected(record, "at least one material scope area")
+        record = valid_record()
+        record["checks"][0]["material"] = False
+        self.assert_rejected(record, "at least one material acceptance check")
+
+
 class SnapshotTests(unittest.TestCase):
     """Test snapshot integrity, containment, symlink, and rollback safeguards."""
 
