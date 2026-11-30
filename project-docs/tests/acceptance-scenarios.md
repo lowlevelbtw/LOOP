@@ -94,3 +94,9 @@ Record each result as `PASSED`, `FAILED`, `NOT RUN`, or `INCONCLUSIVE`, with the
 82. **Plan symlink rejection:** attempt to register a plan through a symlinked file or parent directory; confirm it fails closed before changing task state.
 83. **Completed-task reopen:** explicitly reopen a diagnosed \`COMPLETED\` task; confirm its evidence is cleared and all completed descendants are reset immediately.
 
+84. **Review-gate scope metadata:** reject a scope area missing \`why\`, \`location\`, or \`evidence\`, even when its material/reviewed booleans are present.
+85. **Review-gate strength metadata:** reject a strength missing location, evidence, or the preservation statement.
+86. **Review-gate finding metadata:** reject a finding missing impact, recommended action, preservation note, or a boolean \`safe_to_fix\`.
+87. **Review-gate check evidence:** reject any \`PASSED\`, \`FAILED\`, or \`INCONCLUSIVE\` check without evidence, including non-completed reports; permit evidence omission only for \`NOT RUN\`.
+88. **Review-gate API input:** calling \`validate\` with a non-object must return a schema error rather than raising an attribute error.
+
