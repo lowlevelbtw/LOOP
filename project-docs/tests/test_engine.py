@@ -348,6 +348,34 @@ class EngineCase(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "state is locked"):
             engine.observe(self.root)
 
+    def test_mutate_rejects_invalid_state_transitions_before_persisting(self):
+        self.plan()
+        before = engine.load_state(self.root)
+
+        def malformed_running_state(state):
+            state["tasks"]["write"]["status"] = "RUNNING"
+
+        with self.assertRaisesRegex(ValueError, "has no matching RUNNING execution receipt"):
+            engine.mutate(self.root, malformed_running_state)
+
+        after = engine.load_state(self.root)
+        self.assertEqual(after["revision"], before["revision"])
+        self.assertEqual(after["tasks"]["write"]["status"], "READY")
+
+        blocker = engine.record_blocker(
+            self.root, "Required permission is absent", "Ask the user for approval"
+        )
+
+        def malformed_blocker_state(state):
+            state["continuation"] = "READY"
+
+        with self.assertRaisesRegex(ValueError, "continuation must be BLOCKED exactly"):
+            engine.mutate(self.root, malformed_blocker_state)
+
+        persisted = engine.load_state(self.root)
+        self.assertEqual(persisted["continuation"], "BLOCKED")
+        self.assertEqual(persisted["blockers"][0]["id"], blocker["record"]["id"])
+
     def test_blocker_prevents_completion_and_is_persisted(self):
         result = engine.record_blocker(self.root, "Required permission is absent", "Ask the user for approval")
         self.assertEqual(result["record"]["status"], "OPEN")
