@@ -404,6 +404,14 @@ class EngineCase(unittest.TestCase):
         self.assertEqual(state["blockers"][0]["status"], "OPEN")
         self.assertEqual(engine.status(self.root)["status"], "CANCELLED")
 
+        # Resume must not replace the terminal cancellation with a temporary BLOCKED status.
+        report = engine.resume(self.root)
+        self.assertEqual(report["uncertain_tasks"], [])
+        state = engine.load_state(self.root)
+        self.assertEqual(state["continuation"], "CANCELLED")
+        self.assertEqual(state["continuation_before_blocked"], "CANCELLED")
+        self.assertEqual(engine.status(self.root)["status"], "CANCELLED")
+
         proof = self.root / "cancelled-blocker-proof.txt"
         proof.write_text("The blocker was resolved after cancellation", encoding="utf-8")
         engine.resolve_blocker(
