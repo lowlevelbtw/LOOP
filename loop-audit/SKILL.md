@@ -66,7 +66,7 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
    python3 <path-to-loop-audit>/scripts/engine.py --workspace . plan .loop/plan.json
    ```
 
-   The controller validates unique IDs, known dependencies, duplicate edges, self-dependencies, cycles, and the 100-task limit. Re-running `plan` merges new task IDs without deleting existing tasks. It may amend an existing task only before that task has started; an objective or acceptance change after work begins requires a new task ID. Dependency changes are allowed only before the task starts and are revalidated against the merged graph. It stores one authoritative registry; do not maintain a second task list in notes or another state file.
+   Relative plan paths are resolved from the selected workspace (including `.loop/plan.json`); in-workspace absolute paths are also accepted. Plan files must be regular, non-symlink files inside the workspace. The controller validates unique IDs, known dependencies, duplicate edges, self-dependencies, cycles, and the 100-task limit. Re-running `plan` merges new task IDs without deleting existing tasks. It may amend an existing task only before that task has started; an objective or acceptance change after work begins requires a new task ID. Dependency changes are allowed only before the task starts and are revalidated against the merged graph. It stores one authoritative registry; do not maintain a second task list in notes or another state file.
 3. Assign work to the orchestrator, a genuine host tool, or a genuinely available specialist agent based on capability. Agent instructions must carry the bounded task, inputs, constraints, expected output path, and acceptance criteria—not LOOP's private finding conclusions unless the independent first review is complete.
 4. For local commands, first inspect the exact command and effects. Execute only when it is within the user's authorisation and safe boundaries. The host must obtain and authenticate the user's actual approval for the exact action before invoking the approval-record command; then pass an argv array (not a shell command string), which the controller executes with `shell=False`:
 
@@ -141,14 +141,14 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
 
    Record the manifest path and original hash in the session evidence. For Git work, preserve a targeted diff/hunk or an edit-specific patch. Never use a repository-wide reset for one change. The snapshot helper's restore requires the current file hash to match the expected post-edit hash; never force it over concurrent work.
 4. Edit only the agreed scope. Re-read the persisted file. Attempt to falsify each material fix with a counterexample or focused regression check. Re-run affected tests and checks, not unrelated suites unless integration demands it. Record the actual output and fresh evidence hash.
-5. If execution or verification fails, diagnose the failure and explicitly reopen the `FAILED`, `VERIFICATION_FAILED`, or stale `AWAITING_VERIFICATION` task:
+5. If execution or verification fails, or a completed result needs a diagnosed correction, explicitly reopen the `FAILED`, `VERIFICATION_FAILED`, `AWAITING_VERIFICATION`, `VERIFIED`, or `COMPLETED` task:
 
    ```bash
    python3 <path-to-loop-audit>/scripts/engine.py --workspace . reopen task-id \
      --reason "Root cause identified" --evidence "Concrete failed check and location"
    ```
 
-   Reopening clears the previous work and acceptance evidence and returns the task to `READY` only when its dependencies remain complete. A changed corrective command is a new, diagnosed attempt after reopening—not a retry. A `RUN_UNCERTAIN` task cannot be reopened automatically; reconcile possible side effects manually first. Do not rerun a successful command as a retry.
+   Reopening clears the previous work and acceptance evidence, immediately invalidates completed descendants, and returns the task to `READY` only when its dependencies remain complete. A changed corrective command is a new, diagnosed attempt after reopening—not a retry. A `RUN_UNCERTAIN` task cannot be reopened automatically; reconcile possible side effects manually first. Do not rerun a successful command as a retry.
 6. Retry only a command whose previous process exit was `FAILED`, after inspecting its output and confirming it is safe to repeat. Use both `--retry` and `--confirm-safe-retry`, keep the exact same argv, and use a new idempotency key. Never retry `RUN_UNCERTAIN`: reconcile partial effects first. Timeout or interruption is not proof that a command did nothing.
 7. Record material defects and their resolution. A verified resolution requires a persisted evidence file, fresh read, and regression evidence. If the evidence later changes, resume reopens the defect.
 8. Stop on stagnation, retry exhaustion, the 12-cycle cap, a genuine blocker, missing permission, inaccessible resources, or conflicting concurrent edits. Surface the precise condition and safest next action; do not circumvent the stop.
