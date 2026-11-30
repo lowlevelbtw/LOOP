@@ -14,7 +14,7 @@ Use these exact status values:
 | Check result | `PASSED`, `FAILED`, `NOT RUN`, `INCONCLUSIVE` |
 | Finding status | `OPEN`, `FIXED_UNVERIFIED`, `VERIFIED`, `ACCEPTED_BY_USER`, `NOT_APPLICABLE` |
 
-Severity is `Critical`, `High`, `Medium`, or `Low`. Use `ACCEPTED_BY_USER` only after the user explicitly accepts the finding. An agent cannot accept a finding on the user's behalf.
+Severity is `Critical`, `High`, `Medium`, or `Low`. Use `ACCEPTED_BY_USER` only after the user explicitly accepts the finding, and record a non-empty `user_acceptance_reason`. An agent cannot accept a finding on the user's behalf. For `NOT_APPLICABLE`, record a non-empty `not_applicable_reason` that explains why the finding does not apply.
 
 ## Evidence states
 
@@ -41,6 +41,8 @@ Each strength requires a unique `STR-###` ID and non-empty `location`, `evidence
 - Non-empty recommended action and boolean `safe_to_fix` decision
 - Non-empty preservation note for adjacent work that must not be damaged
 - For `VERIFIED`: non-empty fresh-read evidence and falsification check
+- For `ACCEPTED_BY_USER`: `user_accepted: true` and non-empty `user_acceptance_reason`
+- For `NOT_APPLICABLE`: non-empty `not_applicable_reason`
 
 Each check requires a non-empty name, a material boolean, and an allowed status. Any check that was run (`PASSED`, `FAILED`, or `INCONCLUSIVE`) must include non-empty evidence; `NOT RUN` must not be presented as a pass.
 
@@ -65,7 +67,7 @@ A second reviewer is independent only if it receives the artifact, scope, and cr
 
 ## Machine-readable gate record
 
-A report or state file may contain exactly one fenced `loop-gate` JSON block. The `strengths` and `findings` arrays are required but may be empty. Each strength requires a `STR-###` ID and non-empty `location`, `evidence`, and `preserve` fields. Each finding requires a `LOOP-###` ID, an allowed severity and status, non-empty `location`, `evidence`, `impact`, `recommended_action`, and `preservation_note` fields, plus boolean `safe_to_fix`. A `VERIFIED` finding also requires non-empty `fresh_read_evidence` and `falsification_check`; an `ACCEPTED_BY_USER` finding requires `user_accepted: true`. Each check requires a non-empty `name`, boolean `material`, and allowed status; a check that was run requires non-empty `evidence`. The validator checks structure and gate conditions; it does not verify whether supplied evidence is true.
+A report or state file may contain exactly one fenced `loop-gate` JSON block. The `strengths` and `findings` arrays are required but may be empty. Each strength requires a `STR-###` ID and non-empty `location`, `evidence`, and `preserve` fields. Each finding requires a `LOOP-###` ID, an allowed severity and status, non-empty `location`, `evidence`, `impact`, `recommended_action`, and `preservation_note` fields, plus boolean `safe_to_fix`. A `VERIFIED` finding also requires non-empty `fresh_read_evidence` and `falsification_check`; an `ACCEPTED_BY_USER` finding requires `user_accepted: true` and a non-empty `user_acceptance_reason`; a `NOT_APPLICABLE` finding requires a non-empty `not_applicable_reason`. Each check requires a non-empty `name`, boolean `material`, and allowed status; a check that was run requires non-empty `evidence`. The validator checks structure and gate conditions; it does not verify whether supplied evidence is true.
 
 ```loop-gate
 {
