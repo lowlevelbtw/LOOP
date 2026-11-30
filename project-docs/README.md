@@ -1,37 +1,51 @@
 # LOOP — maintainer notes
 
-LOOP (`loop-audit`) is an independent review skill for checking existing deliverables, preserving verified strengths, and making safe, evidence-backed corrections.
+LOOP (\`loop-audit\`) is an autonomous execution and verification skill with an evidence-based review subsystem. The installable unit is \`loop-audit/\`; \`project-docs/\` contains maintainer documentation, tests, acceptance scenarios, and integrity records.
 
-**Status:** Preview release — local unit tests passed (27/27); live Claude Code, Gemini CLI, and Codex CLI validation is still **NOT RUN**.
+**Status:** Preview / audit branch. The engine and helper suites must be run against the exact current revision before making a release claim. Live Claude Code, Gemini CLI, and Codex CLI validation remains **NOT RUN**.
 
 ## Install
 
-Copy only `loop-audit/` to the relevant user skill directory:
+Copy only \`loop-audit/\` to the relevant user skill directory:
 
-- **Claude Code:** `~/.claude/skills/loop-audit/` — invoke `/loop-audit` (`/loop` is built in).
-- **Gemini CLI:** `~/.gemini/skills/loop-audit/` — run `/skills list`, then ask Gemini to use `loop-audit`.
-- **Codex CLI:** `~/.agents/skills/loop-audit/` — invoke `$loop-audit` or choose it with `/skills`.
+- **Claude Code:** \`~/.claude/skills/loop-audit/\` — invoke \`/loop-audit\` (\`/loop\` is built in).
+- **Gemini CLI:** \`~/.gemini/skills/loop-audit/\` — run \`/skills list\`, then ask Gemini to use \`loop-audit\`.
+- **Codex CLI:** \`~/.agents/skills/loop-audit/\` — invoke \`$loop-audit\` or choose it with \`/skills\`.
 
-Do not install `project-docs/` as part of the skill. Check an existing skill directory before replacing it.
+Do not install \`project-docs/\` as part of the skill. Check an existing skill directory before replacing it.
 
-## Optional scripts
+## Runtime
 
-Both helpers use the Python 3 standard library and require Python 3.8 or later:
+The skill uses a standard-library Python execution controller (\`engine.py\`), plus two review/snapshot helpers:
 
-- `loop-audit/scripts/validate_gate.py` validates one fenced `loop-gate` JSON record in a report or state file.
-- `loop-audit/scripts/snapshot_helper.py` creates non-overwriting snapshots and restores a file only when path checks and the expected current SHA256 match.
+- \`engine.py\` manages the workspace-local \`.loop/state.json\`, task graph, bounded local commands, receipts, persisted work products, evidence hashes, recovery, blockers, defects, and cancellation.
+- \`validate_gate.py\` validates one fenced \`loop-gate\` JSON record in a report or state file.
+- \`snapshot_helper.py\` creates non-overwriting snapshots and restores a file only when path checks and the expected current SHA256 match.
 
-The scripts are optional. If shell or Python execution is unavailable, follow the Markdown workflow; the completion gate still applies.
+Every completed task requires a persisted work-product file registered with \`mark-work\`; command stdout/stderr logs are not deliverables. The task and global acceptance checks also require persisted evidence files.
+
+The approval ledger is a caller-attested record, not user authentication. The host must obtain and enforce genuine user consent before invoking approval-record or execution commands. A reference string cannot prove who approved an action.
+
+If shell or Python execution is unavailable, follow the Markdown workflow and disclose that the controller did not run. Do not claim controller persistence or CLI enforcement in text-only mode.
 
 ## Validation
 
-- Local unit-test transcript: [`tests/test-results.txt`](tests/test-results.txt).
-- Manual behavioral scenarios: [`tests/acceptance-scenarios.md`](tests/acceptance-scenarios.md).
-- From the repository root, verify project files with `sha256sum -c project-docs/integrity/SHA256SUMS`.
-- Live validation on Claude Code, Gemini CLI, and Codex CLI: **NOT RUN**. No live compatibility claim is made.
+From the repository root, run:
+
+\`\`\`bash
+python3 -m unittest discover -s project-docs/tests -p 'test_engine.py' -v
+python3 -m unittest project-docs/tests/test_helpers.py -v
+python3 loop-audit/scripts/engine.py --help
+python3 loop-audit/scripts/engine.py run --help
+python3 loop-audit/scripts/validate_gate.py --help
+python3 loop-audit/scripts/snapshot_helper.py --help
+sha256sum -c project-docs/integrity/SHA256SUMS
+\`\`\`
+
+Manual behavioral scenarios are in [\`tests/acceptance-scenarios.md\`](tests/acceptance-scenarios.md). The test transcript records the exact revision/time of each actual run; never treat historical results as validation of later edits.
 
 ## License
 
-LOOP is released under the MIT License. See the repository-root [`LICENSE`](../LICENSE).
+LOOP is released under the MIT License. See the repository-root [\`LICENSE\`](../LICENSE).
 
-**Copyright © 2026 Ritvik Raj.**
+Copyright © 2026 Ritvik Raj.
