@@ -722,6 +722,23 @@ def observe(root):
     return holder["observation"]
 
 
+def invalidate_incomplete_dependents(state):
+    """Reset completed descendants whose prerequisite is no longer complete."""
+    invalidated = []
+    for task_id in topological(state["tasks"]):
+        task = state["tasks"][task_id]
+        if any(state["tasks"][dep]["status"] != "COMPLETED" for dep in task["depends_on"]):
+            if task["status"] in {"COMPLETED", "VERIFIED", "AWAITING_VERIFICATION", "VERIFICATION_FAILED", "FAILED"}:
+                task["status"] = "PENDING"
+                task["work_evidence"] = None
+                for criterion in task["acceptance"]:
+                    criterion["status"] = "NOT RUN"
+                    criterion["evidence"] = None
+                task["updated_utc"] = utc_now()
+                invalidated.append(task_id)
+    return invalidated
+
+
 def resume(root):
     current, errors = inventory(root)
     holder = {}
@@ -781,18 +798,7 @@ def resume(root):
                 if not valid:
                     defect["status"] = "OPEN"
                     defect["reopened_reason"] = "resolution evidence changed or disappeared during resume"
-        invalidated = []
-        for task_id in topological(state["tasks"]):
-            task = state["tasks"][task_id]
-            if any(state["tasks"][dep]["status"] != "COMPLETED" for dep in task["depends_on"]):
-                if task["status"] in {"COMPLETED", "VERIFIED", "AWAITING_VERIFICATION", "VERIFICATION_FAILED", "FAILED"}:
-                    task["status"] = "PENDING"
-                    task["work_evidence"] = None
-                    for criterion in task["acceptance"]:
-                        criterion["status"] = "NOT RUN"
-                        criterion["evidence"] = None
-                    task["updated_utc"] = utc_now()
-                    invalidated.append(task_id)
+        invalidated = invalidate_incomplete_dependents(state)
 
         base = state["baseline"]
         holder["reconciliation"] = {
@@ -851,10 +857,11 @@ def cancel(root, task_id=None):
                 continue
             task["status"] = "CANCELLED"
             task["updated_utc"] = utc_now()
-        state["continuation"] = "CANCELLED"
-        if "continuation_before_blocked" in state:
-            state["continuation_before_blocked"] = "CANCELLED"
-        state["checkpoints"].append({"at": utc_now(), "event": "CANCELLATION_RECORDED", "task_id": task_id})
+        if task_id is None:
+            state["continuation"] = "CANCELLED"
+            if "continuation_before_blocked" in state:
+                state["continuation_before_blocked"] = "CANCELLED"
+        state["checkpoints"].append({"at": utc_now(), "event": "TASK_CANCELLED" if task_id else "CANCELLATION_RECORDED", "task_id": task_id})
     return mutate(root, change)
 
 
@@ -875,8 +882,10 @@ def reopen_task(root, task_id, reason, evidence):
             criterion["status"] = "NOT RUN"
             criterion["evidence"] = None
         task["updated_utc"] = utc_now()
+        invalidated = invalidate_incomplete_dependents(state)
         state["checkpoints"].append({"at": utc_now(), "event": "TASK_REOPENED", "task_id": task_id,
-                                     "reason": reason.strip(), "evidence": evidence.strip()})
+                                     "reason": reason.strip(), "evidence": evidence.strip(),
+                                     "invalidated_dependent_tasks": invalidated})
     return mutate(root, change)
 
 
