@@ -310,11 +310,16 @@ def validate_state_shape(state):
         ):
             raise ValueError("malformed LOOP state: execution receipt is invalid")
     for task_id, task in state["tasks"].items():
-        if task["status"] == "RUN_UNCERTAIN" and not any(
-            item.get("task_id") == task_id and item.get("status") == "RUN_UNCERTAIN"
+        if task["status"] in {"RUNNING", "RUN_UNCERTAIN"} and not any(
+            item.get("task_id") == task_id and item.get("status") == task["status"]
             for item in state["executions"]
         ):
-            raise ValueError(f"malformed LOOP state: uncertain task {task_id} has no uncertain execution receipt")
+            raise ValueError(
+                f"malformed LOOP state: task {task_id} has no matching {task['status']} execution receipt"
+            )
+        task_executions = [item for item in state["executions"] if item.get("task_id") == task_id]
+        if task["attempts"] != len(task_executions):
+            raise ValueError(f"malformed LOOP state: task {task_id} attempt count does not match its execution receipts")
 
     blocker_statuses = {"OPEN", "RESOLVED"}
     for blocker in state["blockers"]:
