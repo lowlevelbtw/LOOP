@@ -631,11 +631,13 @@ class EngineCase(unittest.TestCase):
         self.plan([
             {"id": "a", "objective": "Optional branch", "depends_on": [], "acceptance": ["A is valid"]},
             {"id": "b", "objective": "Independent branch", "depends_on": [], "acceptance": ["B is valid"]},
+            {"id": "c", "objective": "Dependent branch", "depends_on": ["a"], "acceptance": ["C is valid"]},
         ])
         engine.cancel(self.root, "a")
         state = engine.load_state(self.root)
         self.assertEqual(state["tasks"]["a"]["status"], "CANCELLED")
         self.assertEqual(state["tasks"]["b"]["status"], "READY")
+        self.assertEqual(state["tasks"]["c"]["status"], "PENDING")
         self.assertNotEqual(state["continuation"], "CANCELLED")
         ref = "approval-independent-b"
         engine.record_approval(self.root, "EXECUTE_LOCAL_COMMAND", "task:b", ref)
