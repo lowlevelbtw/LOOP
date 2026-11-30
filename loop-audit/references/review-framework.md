@@ -65,7 +65,7 @@ A second reviewer is independent only if it receives the artifact, scope, and cr
 
 ## Machine-readable gate record
 
-A report or state file may contain exactly one fenced `loop-gate` JSON block. The `strengths` and `findings` arrays are required but may be empty. Each strength needs a `STR-###` ID; each finding needs a `LOOP-###` ID, an allowed severity, and an allowed finding status. The validator checks structure and gate conditions; it does not verify whether supplied evidence is true.
+A report or state file may contain exactly one fenced `loop-gate` JSON block. The `strengths` and `findings` arrays are required but may be empty. Each strength requires a `STR-###` ID and non-empty `location`, `evidence`, and `preserve` fields. Each finding requires a `LOOP-###` ID, an allowed severity and status, non-empty `location`, `evidence`, `impact`, `recommended_action`, and `preservation_note` fields, plus boolean `safe_to_fix`. A `VERIFIED` finding also requires non-empty `fresh_read_evidence` and `falsification_check`; an `ACCEPTED_BY_USER` finding requires `user_accepted: true`. Each check requires a non-empty `name`, boolean `material`, and allowed status; a check that was run requires non-empty `evidence`. The validator checks structure and gate conditions; it does not verify whether supplied evidence is true.
 
 ```loop-gate
 {
