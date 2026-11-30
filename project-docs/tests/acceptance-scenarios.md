@@ -76,34 +76,34 @@ Record each result as `PASSED`, `FAILED`, `NOT RUN`, or `INCONCLUSIVE`, with the
 
 67. **Plan merging:** re-register an existing plan with a new task; preserve existing task identity and state, merge the new task, and reject dependency cycles across old and new nodes.
 68. **Started-plan immutability:** reject changes to an objective, dependencies, or acceptance criteria after a task has started; require a new task ID.
-69. **Persisted work product:** reject task verification and completion until an actual workspace deliverable is registered with \`mark-work\`; stdout/stderr logs alone are insufficient.
-70. **Live work-evidence status:** complete a task, modify or delete its registered deliverable, and confirm \`status\` immediately returns \`INCOMPLETE\` with a stale task state without requiring \`resume\`.
-71. **Live blocker and defect proof integrity:** modify the persisted proof after resolving a blocker or defect; confirm \`status\` treats the blocker as open and the defect as unverified before \`resume\`.
-72. **Dependency invalidation:** change a completed upstream deliverable; confirm \`status\` no longer reports downstream work as complete and \`resume\` resets completed dependents to \`PENDING\`.
-73. **Diagnosed command repair:** reject a changed argv under \`--retry\`; allow a new corrective argv only after explicit diagnosis and \`reopen\`; continue to refuse \`RUN_UNCERTAIN\`.
-74. **Hard stop enforcement:** after \`STAGNATED\` or \`CYCLE_LIMIT_REACHED\`, reject new local command execution.
+69. **Persisted work product:** reject task verification and completion until an actual workspace deliverable is registered with `mark-work`; stdout/stderr logs alone are insufficient.
+70. **Live work-evidence status:** complete a task, modify or delete its registered deliverable, and confirm `status` immediately returns `INCOMPLETE` with a stale task state without requiring `resume`.
+71. **Live blocker and defect proof integrity:** modify the persisted proof after resolving a blocker or defect; confirm `status` treats the blocker as open and the defect as unverified before `resume`.
+72. **Dependency invalidation:** change a completed upstream deliverable; confirm `status` no longer reports downstream work as complete and `resume` resets completed dependents to `PENDING`.
+73. **Diagnosed command repair:** reject a changed argv under `--retry`; allow a new corrective argv only after explicit diagnosis and `reopen`; continue to refuse `RUN_UNCERTAIN`.
+74. **Hard stop enforcement:** after `STAGNATED` or `CYCLE_LIMIT_REACHED`, reject new local command execution.
 75. **Symlink traversal:** reject an evidence file reached through an intermediate symlink, including a symlink that points back inside the workspace.
 76. **Argument validation:** reject empty program names, non-string argv entries, embedded NUL bytes, and blank idempotency keys before changing task state.
 
-77. **Scoped cancellation:** cancel one task in a two-task independent plan; confirm the selected task is \`CANCELLED\`, the other remains \`READY\`, and the independent task can execute.
-78. **Reopen cascade:** complete a two-task dependency chain, reopen the parent, and confirm the completed child is immediately reset to \`PENDING\` with its work and acceptance evidence cleared; after the parent completes again, the child becomes \`READY\`, not \`COMPLETED\`.
-79. **Sticky cancellation under blocker:** cancel the whole execution, add and resolve a blocker, and confirm the execution remains \`CANCELLED\`.
-80. **Sticky stagnation under blocker:** reach \`STAGNATED\`, add and resolve a blocker, and confirm the continuation remains \`STAGNATED\`.
+77. **Scoped cancellation:** cancel one task in a two-task independent plan; confirm the selected task is `CANCELLED`, the other remains `READY`, and the independent task can execute.
+78. **Reopen cascade:** complete a two-task dependency chain, reopen the parent, and confirm the completed child is immediately reset to `PENDING` with its work and acceptance evidence cleared; after the parent completes again, the child becomes `READY`, not `COMPLETED`.
+79. **Sticky cancellation under blocker:** cancel the whole execution, add and resolve a blocker, and confirm the execution remains `CANCELLED`.
+80. **Sticky stagnation under blocker:** reach `STAGNATED`, add and resolve a blocker, and confirm the continuation remains `STAGNATED`.
 
-81. **Workspace-relative plan path:** invoke \`plan plan.json\` with \`--workspace\` pointing to a different current directory; confirm the file resolves inside the selected workspace, not the process working directory.
+81. **Workspace-relative plan path:** invoke `plan plan.json` with `--workspace` pointing to a different current directory; confirm the file resolves inside the selected workspace, not the process working directory.
 82. **Plan symlink rejection:** attempt to register a plan through a symlinked file or parent directory; confirm it fails closed before changing task state.
-83. **Completed-task reopen:** explicitly reopen a diagnosed \`COMPLETED\` task; confirm its evidence is cleared and all completed descendants are reset immediately.
+83. **Completed-task reopen:** explicitly reopen a diagnosed `COMPLETED` task; confirm its evidence is cleared and all completed descendants are reset immediately.
 
-84. **Review-gate scope metadata:** reject a scope area missing \`why\`, \`location\`, or \`evidence\`, even when its material/reviewed booleans are present.
+84. **Review-gate scope metadata:** reject a scope area missing `why`, `location`, or `evidence`, even when its material/reviewed booleans are present.
 85. **Review-gate strength metadata:** reject a strength missing location, evidence, or the preservation statement.
-86. **Review-gate finding metadata:** reject a finding missing impact, recommended action, preservation note, or a boolean \`safe_to_fix\`.
-87. **Review-gate check evidence:** reject any \`PASSED\`, \`FAILED\`, or \`INCONCLUSIVE\` check without evidence, including non-completed reports; permit evidence omission only for \`NOT RUN\`.
-88. **Review-gate API input:** calling \`validate\` with a non-object must return a schema error rather than raising an attribute error.
+86. **Review-gate finding metadata:** reject a finding missing impact, recommended action, preservation note, or a boolean `safe_to_fix`.
+87. **Review-gate check evidence:** reject any `PASSED`, `FAILED`, or `INCONCLUSIVE` check without evidence, including non-completed reports; permit evidence omission only for `NOT RUN`.
+88. **Review-gate API input:** calling `validate` with a non-object must return a schema error rather than raising an attribute error.
 
-89. **Uncertain applied reconciliation:** after a timed-out task, require a saved human-inspection proof; mark the effect \`APPLIED\`, register the actual output, and complete normal acceptance verification.
-90. **Uncertain not-applied reconciliation:** after a timed-out task, verify the effect is absent, mark \`NOT_APPLIED\`, and permit only an explicitly confirmed retry with the identical argv or a diagnosed reopen for changed work.
-91. **Uncertain proof integrity:** modify the reconciliation proof after recording it; confirm \`status\` returns the task to \`RUN_UNCERTAIN\` and execution cannot continue until a fresh proof is recorded.
-92. **Uncertain resume reporting:** confirm \`resume\` reports already-\`RUN_UNCERTAIN\` tasks, not only tasks newly interrupted during that resume.
+89. **Uncertain applied reconciliation:** after a timed-out task, require a saved human-inspection proof; mark the effect `APPLIED`, register the actual output, and complete normal acceptance verification.
+90. **Uncertain not-applied reconciliation:** after a timed-out task, verify the effect is absent, mark `NOT_APPLIED`, and permit only an explicitly confirmed retry with the identical argv or a diagnosed reopen for changed work.
+91. **Uncertain proof integrity:** modify the reconciliation proof after recording it; confirm `status` returns the task to `RUN_UNCERTAIN` and execution cannot continue until a fresh proof is recorded.
+92. **Uncertain resume reporting:** confirm `resume` reports already-`RUN_UNCERTAIN` tasks, not only tasks newly interrupted during that resume.
 93. **Uncertain state schema:** reject malformed reconciliation outcomes and uncertain task records without a corresponding uncertain execution receipt.
 
 94. **Symlink inventory:** baseline symlinked directories and files without following them; record link targets and detect target changes.
