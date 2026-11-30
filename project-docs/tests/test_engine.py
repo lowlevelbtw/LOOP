@@ -688,5 +688,52 @@ class EngineCase(unittest.TestCase):
             engine.load_state(self.root)
 
 
+    def test_stale_prerequisite_blocks_dependent_run_and_completion_without_resume(self):
+        self.plan([
+            {"id": "parent", "objective": "Produce source file", "depends_on": [], "acceptance": ["source is valid"]},
+            {"id": "completed-child", "objective": "Produce dependent file", "depends_on": ["parent"], "acceptance": ["dependent file is valid"]},
+            {"id": "ready-child", "objective": "Prepare another dependent action", "depends_on": ["parent"], "acceptance": ["second output is valid"]},
+        ])
+
+        def finish_task(task_id, key):
+            approval = f"approval-{key}"
+            engine.record_approval(self.root, "EXECUTE_LOCAL_COMMAND", f"task:{task_id}", approval)
+            command = self.python_command(
+                f"from pathlib import Path; Path('{task_id}.txt').write_text('{task_id} output')"
+            )
+            result = engine.run_task(
+                self.root, task_id, command, True, 5, f"run-{key}",
+                approval_reference=approval
+            )
+            self.assertEqual(result["status"], "SUCCEEDED")
+            engine.mark_work(self.root, task_id, "Registered saved output", f"{task_id}.txt")
+            engine.record_check(self.root, task_id, f"{task_id}-A1", "PASSED",
+                                "Re-read saved output", f"{task_id}.txt")
+            engine.complete_task(self.root, task_id)
+
+        finish_task("parent", "parent")
+        finish_task("completed-child", "completed-child")
+        self.assertEqual(engine.status(self.root)["tasks"]["ready-child"], "READY")
+        (self.root / "parent.txt").write_text("changed upstream output", encoding="utf-8")
+
+        live = engine.status(self.root)
+        self.assertEqual(live["tasks"]["parent"], "AWAITING_VERIFICATION")
+        self.assertEqual(live["tasks"]["completed-child"], "PENDING")
+        self.assertEqual(live["tasks"]["ready-child"], "PENDING")
+
+        with self.assertRaisesRegex(ValueError, "cannot complete"):
+            engine.complete_task(self.root, "completed-child")
+
+        approval = "approval-ready-child"
+        engine.record_approval(self.root, "EXECUTE_LOCAL_COMMAND", "task:ready-child", approval)
+        command = self.python_command(
+            "from pathlib import Path; Path('ready-child.txt').write_text('must not run')"
+        )
+        with self.assertRaisesRegex(ValueError, "not READY"):
+            engine.run_task(self.root, "ready-child", command, True, 5, "run-ready-child",
+                            approval_reference=approval)
+        self.assertFalse((self.root / "ready-child.txt").exists())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
