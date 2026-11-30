@@ -263,6 +263,11 @@ def validate_state_shape(state):
         raise ValueError("malformed LOOP state: global acceptance criteria cannot be empty")
     if any(not isinstance(item, str) or not item.strip() for item in state["baseline_errors"]):
         raise ValueError("malformed LOOP state: baseline_errors must contain non-empty strings")
+    latest_inventory_errors = state.get("last_inventory_errors", state["baseline_errors"])
+    if not isinstance(latest_inventory_errors, list) or any(
+        not isinstance(item, str) or not item.strip() for item in latest_inventory_errors
+    ):
+        raise ValueError("malformed LOOP state: last_inventory_errors must contain non-empty strings")
 
     task_statuses = {
         "PENDING", "READY", "RUNNING", "SUCCEEDED", "FAILED", "RUN_UNCERTAIN",
@@ -534,6 +539,7 @@ def init(root, objective, criteria):
             "last_inventory_sha256": digest_bytes(json.dumps(baseline, sort_keys=True, separators=(",", ":")).encode()),
             "no_progress_cycles": 0,
             "baseline_errors": errors,
+            "last_inventory_errors": errors,
             "tasks": {},
             "agent_executions": [],
             "checkpoints": [{"at": utc_now(), "event": "INITIALIZED", "revision": 0}],
@@ -1058,6 +1064,7 @@ def observe(root):
     current, errors = inventory(root)
     holder = {}
     def change(state):
+        state["last_inventory_errors"] = errors
         if len(state["iterations"]) >= MAX_ITERATIONS:
             if state.get("continuation") == "BLOCKED":
                 if state.get("continuation_before_blocked") != "CANCELLED":
@@ -1115,6 +1122,7 @@ def resume(root):
     holder = {}
     def change(state):
         uncertain = []
+        state["last_inventory_errors"] = errors
         for task in state["tasks"].values():
             if task["status"] == "RUNNING":
                 task["status"] = "RUN_UNCERTAIN"
@@ -1482,7 +1490,11 @@ def status(root):
             reopened["reopened_reason"] = "resolution evidence changed or disappeared"
             open_blockers.append(reopened)
 
-    terminal = "COMPLETED" if all_done and all_criteria and no_open_defects and not open_blockers and not state["baseline_errors"] else "INCOMPLETE"
+    inventory_errors = state.get("last_inventory_errors", state["baseline_errors"])
+    terminal = "COMPLETED" if (
+        all_done and all_criteria and no_open_defects and not open_blockers
+        and not state["baseline_errors"] and not inventory_errors
+    ) else "INCOMPLETE"
     if state.get("continuation") == "CANCELLED":
         terminal = "CANCELLED"
     elif open_blockers or state.get("continuation") == "BLOCKED":
@@ -1492,12 +1504,13 @@ def status(root):
     return {"execution_id": state["execution_id"], "revision": state["revision"], "status": terminal,
             "continuation": state.get("continuation"), "objective": state["objective"],
             "tasks": task_statuses, "blockers": open_blockers,
+            "inventory_errors": inventory_errors,
             "open_or_unverified_defects": [
                 item["id"] for item in state["defects"]
                 if item.get("status") != "RESOLVED_VERIFIED"
                 or not evidence_matches(root, item.get("verification") or {})
             ],
-            "baseline_errors": state["baseline_errors"]}
+            "baseline_errors": state["baseline_errors"], "inventory_errors": inventory_errors}
 
 
 def main(argv=None):
