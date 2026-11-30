@@ -61,7 +61,7 @@ def validate(record):
     status = record.get("status")
     if not isinstance(status, str) or status not in REPORT_STATUSES:
         errors.append(
-            "status must be one of: COMPLETED, INCOMPLETE, BLOCKED"
+            "status must be one of: COMPLETED, INCOMPLETE, BLOCKED, CANCELLED"
         )
 
     areas = record.get("scope_areas")
