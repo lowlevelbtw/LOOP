@@ -27,20 +27,22 @@ A documented alternative may pass only when it tests the same material requireme
 
 ## Coverage map
 
-For each material area, record its name, why it matters, `material`, `reviewed`, `accessible`, and `excluded` as booleans, plus its location and evidence. List excluded areas. A material area that is excluded, unreviewed, or inaccessible prevents `COMPLETED`.
+For each area, record non-empty `name`, `why`, `location`, and `evidence` fields; record `material` and `excluded` as booleans; and, for material areas, record boolean `reviewed` and `accessible` fields. List excluded areas. A material area that is excluded, unreviewed, or inaccessible prevents `COMPLETED`.
 
 ## Strengths and findings
 
 Record verified strengths separately from findings. Use `STR-###` for strengths and `LOOP-###` for findings.
 
-Each strength records its location, evidence, and what must be preserved. Each finding records:
+Each strength requires a unique `STR-###` ID and non-empty `location`, `evidence`, and `preserve` fields. Each finding requires a unique `LOOP-###` ID and:
 
-- ID, severity, and status
-- Location (path, section, page, cell, timestamp, or equivalent)
-- Evidence and impact
-- Recommended action and `Safe to fix?` decision
-- Preservation note for adjacent work that must not be damaged
-- For a material fix: fresh-read evidence, falsification check, and regression result
+- Severity and status
+- Non-empty location (path, section, page, cell, timestamp, or equivalent)
+- Non-empty evidence and impact
+- Non-empty recommended action and boolean `safe_to_fix` decision
+- Non-empty preservation note for adjacent work that must not be damaged
+- For `VERIFIED`: non-empty fresh-read evidence and falsification check
+
+Each check requires a non-empty name, a material boolean, and an allowed status. Any check that was run (`PASSED`, `FAILED`, or `INCONCLUSIVE`) must include non-empty evidence; `NOT RUN` must not be presented as a pass.
 
 A material fix is `VERIFIED` only after the persisted result has been read again and a concrete attempt to disprove the fix has failed. Record what was re-read and what counterexample was tested.
 
@@ -71,13 +73,23 @@ A report or state file may contain exactly one fenced `loop-gate` JSON block. Th
   "scope_areas": [
     {
       "name": "Main deliverable",
+      "why": "It is the primary artifact in scope.",
+      "location": "deliverable.md",
+      "evidence": "The artifact was inspected.",
       "material": true,
       "reviewed": false,
       "accessible": true,
       "excluded": false
     }
   ],
-  "strengths": [],
+  "strengths": [
+    {
+      "id": "STR-001",
+      "location": "deliverable.md: overview",
+      "evidence": "The key requirement is clearly implemented.",
+      "preserve": "Keep the verified interface behavior."
+    }
+  ],
   "checks": [
     {"name": "Core acceptance", "material": true, "status": "NOT RUN"}
   ],
@@ -85,7 +97,13 @@ A report or state file may contain exactly one fenced `loop-gate` JSON block. Th
     {
       "id": "LOOP-001",
       "severity": "High",
-      "status": "OPEN"
+      "status": "OPEN",
+      "location": "deliverable.md: execution flow",
+      "evidence": "The required guard is absent.",
+      "impact": "A task may proceed without the intended prerequisite.",
+      "recommended_action": "Add and test the missing guard.",
+      "safe_to_fix": true,
+      "preservation_note": "Preserve the existing input format."
     }
   ]
 }
