@@ -148,7 +148,15 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
      --reason "Root cause identified" --evidence "Concrete failed check and location"
    ```
 
-   Reopening clears the previous work and acceptance evidence, immediately invalidates completed descendants, and returns the task to `READY` only when its dependencies remain complete. A changed corrective command is a new, diagnosed attempt after reopening—not a retry. A `RUN_UNCERTAIN` task cannot be reopened automatically; reconcile possible side effects manually first. Do not rerun a successful command as a retry.
+   Reopening clears the previous work and acceptance evidence, immediately invalidates completed descendants, and returns the task to `READY` only when its dependencies remain complete. A changed corrective command is a new, diagnosed attempt after reopening—not a retry. A `RUN_UNCERTAIN` task cannot be reopened or retried directly. First inspect the actual target state and record the evidence in a persisted workspace file. Then run:
+
+   ```bash
+   python3 <path-to-loop-audit>/scripts/engine.py --workspace . reconcile-uncertain task-id \
+     --outcome APPLIED --reason "Inspected the target and confirmed the effect" \
+     --evidence-path path/to/reconciliation-evidence.txt
+   ```
+
+   Use `NOT_APPLIED` only when inspection confirms the effect did not occur. This command records the inspected outcome; it does not perform the inspection or authenticate the reviewer. The host/user must ensure the evidence is genuine and current. For `APPLIED`, register the actual saved output with `mark-work` and verify it normally. For `NOT_APPLIED`, use the unchanged-argv retry path only after checking that retry is safe, or reopen the task for a diagnosed corrective command. The evidence file is hash-bound; if it changes, the task returns to `RUN_UNCERTAIN` and must be reconciled again. Do not rerun a successful command as a retry.
 6. Retry only a command whose previous process exit was `FAILED`, after inspecting its output and confirming it is safe to repeat. Use both `--retry` and `--confirm-safe-retry`, keep the exact same argv, and use a new idempotency key. Never retry `RUN_UNCERTAIN`: reconcile partial effects first. Timeout or interruption is not proof that a command did nothing.
 7. Record material defects and their resolution. A verified resolution requires a persisted evidence file, fresh read, and regression evidence. If the evidence later changes, resume reopens the defect.
 8. Stop on stagnation, retry exhaustion, the 12-cycle cap, a genuine blocker, missing permission, inaccessible resources, or conflicting concurrent edits. Surface the precise condition and safest next action; do not circumvent the stop.
@@ -164,7 +172,7 @@ LOOP is an execution and orchestration skill with an evidence-based review subsy
   python3 <path-to-loop-audit>/scripts/engine.py --workspace . status
   ```
 
-  Resume re-hashes task deliverables, acceptance evidence, blocker-resolution proofs, and defect-resolution proofs; detects user/concurrent workspace changes against the baseline; marks interrupted `RUNNING` tasks and receipts `RUN_UNCERTAIN`; invalidates completed tasks with stale evidence; and resets completed downstream tasks to `PENDING` when a prerequisite becomes invalid. It preserves user edits. `status` performs read-only live evidence checks as well. Treat any stale `RUNNING` record as uncertain until reconciled. Never replay a side effect merely because state says it was running.
+  Resume re-hashes task deliverables, acceptance evidence, blocker-resolution proofs, defect-resolution proofs, and uncertain-execution reconciliation proofs; detects user/concurrent workspace changes against the baseline; marks interrupted `RUNNING` tasks and receipts `RUN_UNCERTAIN`; invalidates completed tasks with stale evidence; and resets completed downstream tasks to `PENDING` when a prerequisite becomes invalid. A task with unresolved uncertainty remains blocked from verification and from its dependent tasks; use the explicit `reconcile-uncertain` command only after manual inspection. It preserves user edits. `status` performs read-only live evidence checks as well. Treat any stale `RUNNING` record as uncertain until reconciled. Never replay a side effect merely because state says it was running.
 - Workspace-local persistence survives process restarts but not deletion/loss of the workspace. If the host workspace is ephemeral or has no durable storage, disclose it and use the safest available persistent workspace location only within user-approved scope.
 - For safe cancellation:
 
