@@ -29,8 +29,8 @@ Live validation on Claude Code, Gemini CLI, and Codex CLI remains unverified.
 ## Audit hardening — execution-engine-v0.1
 
 - Require each completed task to register a persisted work product; controller logs are no longer accepted as deliverables.
-- Make live \`status\` check work-product, acceptance, blocker, and defect evidence hashes; stale proof cannot continue to appear complete.
-- Invalidate completed downstream tasks during \`resume\` when a prerequisite loses valid completion evidence.
+- Make live `status` check work-product, acceptance, blocker, and defect evidence hashes; stale proof cannot continue to appear complete.
+- Invalidate completed downstream tasks during `resume` when a prerequisite loses valid completion evidence.
 - Support non-destructive plan merging and pre-start task updates with graph-wide cycle validation; preserve started task definitions.
 - Add an explicit diagnosed recovery route for failed or stale tasks while preserving the unchanged-argv retry rule and the manual reconciliation boundary for uncertain executions.
 - Enforce stagnation and cycle-cap stop states at command execution; reject intermediate symlink traversal and malformed argv.
@@ -49,14 +49,14 @@ Live validation on Claude Code, Gemini CLI, and Codex CLI remains unverified.
 
 ## Review-gate schema hardening
 
-- Strengthened the machine-readable review validator: every scope area now requires rationale, location, and evidence; strengths require location/evidence/preservation; findings require location/evidence/impact/action/preservation plus boolean \`safe_to_fix\`; every executed check requires evidence.
+- Strengthened the machine-readable review validator: every scope area now requires rationale, location, and evidence; strengths require location/evidence/preservation; findings require location/evidence/impact/action/preservation plus boolean `safe_to_fix`; every executed check requires evidence.
 - Hardened direct validator API input to reject non-object values cleanly.
 - Updated the baseline test records, invalid fixture, review framework, and report templates to match the stricter schema.
 
 ## Uncertain execution reconciliation
 
-- Added \`reconcile-uncertain\` with explicit \`APPLIED\` / \`NOT_APPLIED\` outcomes, requiring a persisted proof file and reviewer reason.
+- Added `reconcile-uncertain` with explicit `APPLIED` / `NOT_APPLIED` outcomes, requiring a persisted proof file and reviewer reason.
 - A reconciled applied result proceeds through persisted work-product registration and normal acceptance checks; a not-applied result enables only the existing confirmed retry or a diagnosed reopen.
-- Reconciliation proofs are hash-bound. Changed proofs return the task and execution receipt to \`RUN_UNCERTAIN\`; downstream tasks remain blocked.
+- Reconciliation proofs are hash-bound. Changed proofs return the task and execution receipt to `RUN_UNCERTAIN`; downstream tasks remain blocked.
 - Resume now reports already-uncertain tasks, and state validation checks reconciliation records and execution receipts.
 
