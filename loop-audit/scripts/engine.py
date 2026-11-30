@@ -808,10 +808,12 @@ def mark_work(root, task_id, summary, output_path):
         reconcile_completed_tasks(root, state)
         refresh_ready(state)
         task = state["tasks"].get(task_id)
-        if not task or task["status"] not in {"READY", "SUCCEEDED"}:
-            raise ValueError("work can be registered only for a READY host task or a SUCCEEDED local task")
+        if not task:
+            raise ValueError(f"unknown task: {task_id}")
         if not reconciliation_evidence_valid(root, task):
             raise ValueError("uncertain-execution reconciliation proof changed; task requires manual reconciliation again")
+        if task["status"] not in {"READY", "SUCCEEDED"}:
+            raise ValueError("work can be registered only for a READY host task or a SUCCEEDED local task")
         if any(state["tasks"][dep]["status"] != "COMPLETED" for dep in task["depends_on"]):
             raise ValueError("task dependencies are not completed")
         task["status"] = "AWAITING_VERIFICATION"
@@ -1135,7 +1137,10 @@ def reconcile_uncertain_task(root, task_id, outcome, reason, evidence_path):
         raise ValueError("outcome must be APPLIED or NOT_APPLIED")
     if not isinstance(reason, str) or not reason.strip():
         raise ValueError("reconciliation requires a concrete reason")
-    path = safe_relative(root, evidence_path, must_exist=True)
+    try:
+        path = safe_relative(root, evidence_path, must_exist=True)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"reconciliation evidence is not a safe existing workspace file: {exc}") from exc
     proof = {
         "description": reason.strip(),
         "path": Path(evidence_path).as_posix(),
