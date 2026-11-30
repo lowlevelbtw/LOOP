@@ -41,6 +41,19 @@ def digest_bytes(value):
     return hashlib.sha256(value).hexdigest()
 
 
+def argv_fingerprint(argv):
+    """Bind an approval receipt to the exact argv array, not just a task ID."""
+    return digest_bytes(json.dumps(argv, separators=(",", ":")).encode())
+
+
+def valid_argv(argv):
+    return (
+        isinstance(argv, list) and bool(argv)
+        and all(isinstance(item, str) and "\x00" not in item for item in argv)
+        and bool(argv[0].strip())
+    )
+
+
 def digest_file(path):
     h = hashlib.sha256()
     with Path(path).open("rb") as f:
@@ -365,6 +378,16 @@ def validate_state_shape(state):
             for key in ("action", "scope", "approval_reference")
         ):
             raise ValueError("malformed LOOP state: approval record is invalid")
+        if approval["action"] == "EXECUTE_LOCAL_COMMAND" and (
+            not isinstance(approval.get("command_fingerprint"), str)
+            or not re.fullmatch(r"[0-9a-f]{64}", approval["command_fingerprint"])
+        ):
+            raise ValueError("malformed LOOP state: local command approval is not bound to an argv fingerprint")
+        if "command_fingerprint" in approval and (
+            not isinstance(approval["command_fingerprint"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", approval["command_fingerprint"])
+        ):
+            raise ValueError("malformed LOOP state: approval command fingerprint is invalid")
 
     order = topological(state["tasks"])
     if "task_order" in state and (
@@ -650,7 +673,7 @@ def run_task(root, task_id, argv, allow_execution, timeout, idempotency_key, ret
         raise PermissionError("command execution requires the explicit --allow-execution flag")
     if not isinstance(approval_reference, str) or not approval_reference.strip():
         raise PermissionError("command execution requires a recorded task-scoped approval reference")
-    if not isinstance(argv, list) or not argv or any(not isinstance(item, str) or "\x00" in item for item in argv) or not argv[0].strip():
+    if not valid_argv(argv):
         raise ValueError("provide a non-empty argv array of NUL-free strings after --; shell strings are not accepted")
     if not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 128:
         raise ValueError("a non-empty idempotency key of at most 128 characters is required")
@@ -658,7 +681,7 @@ def run_task(root, task_id, argv, allow_execution, timeout, idempotency_key, ret
         raise ValueError(f"timeout must be between 1 and {MAX_TIMEOUT} seconds")
     if retry and not confirm_safe_retry:
         raise PermissionError("retry requires --confirm-safe-retry after inspecting the previous attempt for side effects")
-    fingerprint = digest_bytes(json.dumps(argv, separators=(",", ":")).encode())
+    fingerprint = argv_fingerprint(argv)
     evidence_dir = loop_dir(root) / "runs"
     if evidence_dir.is_symlink():
         raise ValueError(".loop/runs must not be a symlink")
@@ -678,10 +701,11 @@ def run_task(root, task_id, argv, allow_execution, timeout, idempotency_key, ret
             item.get("action") == "EXECUTE_LOCAL_COMMAND"
             and item.get("scope") == f"task:{task_id}"
             and item.get("approval_reference") == approval_reference
+            and item.get("command_fingerprint") == fingerprint
             for item in state["approvals"]
         )
         if not approved:
-            raise PermissionError("no caller-attested approval receipt matches this task and reference; the host must authenticate user consent")
+            raise PermissionError("no caller-attested approval receipt matches this task, exact argv fingerprint, and reference; the host must authenticate user consent")
         if not reconciliation_evidence_valid(root, task):
             raise ValueError("uncertain-execution reconciliation proof changed; task requires manual reconciliation again")
         if any(x.get("idempotency_key") == idempotency_key for x in state["executions"]):
@@ -1300,11 +1324,20 @@ def resolve_defect(root, defect_id, root_cause, resolution, evidence, evidence_p
     return mutate(root, change)
 
 
-def record_approval(root, action, scope, approval_reference):
+def record_approval(root, action, scope, approval_reference, command_fingerprint=None):
     if not all(isinstance(x, str) and x.strip() for x in (action, scope, approval_reference)):
         raise ValueError("approval requires the approved action, scope and user approval reference")
+    if action.strip() == "EXECUTE_LOCAL_COMMAND" and (
+        not isinstance(command_fingerprint, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", command_fingerprint)
+    ):
+        raise ValueError("local command approval must include the exact 64-character argv fingerprint")
     record = {"action": action.strip(), "scope": scope.strip(),
               "approval_reference": approval_reference.strip(), "recorded_utc": utc_now()}
+    if command_fingerprint is not None:
+        if not isinstance(command_fingerprint, str) or not re.fullmatch(r"[0-9a-f]{64}", command_fingerprint):
+            raise ValueError("command fingerprint must be a 64-character lowercase SHA256 digest")
+        record["command_fingerprint"] = command_fingerprint
     def change(state):
         state["approvals"].append(record)
     return mutate(root, change)
@@ -1428,6 +1461,7 @@ def main(argv=None):
     commands.add_parser("observe")
     commands.add_parser("resume")
     p = commands.add_parser("run"); p.add_argument("--allow-execution", action="store_true"); p.add_argument("--timeout", type=int, default=120); p.add_argument("--idempotency-key", required=True); p.add_argument("--approval-reference", required=True); p.add_argument("--retry", action="store_true"); p.add_argument("--confirm-safe-retry", action="store_true"); p.add_argument("task_id"); p.add_argument("argv", nargs=argparse.REMAINDER)
+    p = commands.add_parser("fingerprint"); p.add_argument("argv", nargs=argparse.REMAINDER)
     p = commands.add_parser("mark-work"); p.add_argument("task_id"); p.add_argument("--summary", required=True); p.add_argument("--path", required=True)
     p = commands.add_parser("check"); p.add_argument("task_id"); p.add_argument("criterion_id"); p.add_argument("--status", required=True); p.add_argument("--evidence", required=True); p.add_argument("--path")
     p = commands.add_parser("complete"); p.add_argument("task_id")
@@ -1437,7 +1471,7 @@ def main(argv=None):
     p = commands.add_parser("cancel"); p.add_argument("task_id", nargs="?")
     p = commands.add_parser("defect"); p.add_argument("defect_id"); p.add_argument("--severity", required=True); p.add_argument("--description", required=True); p.add_argument("--evidence", required=True)
     p = commands.add_parser("resolve-defect"); p.add_argument("defect_id"); p.add_argument("--root-cause", required=True); p.add_argument("--resolution", required=True); p.add_argument("--evidence", required=True); p.add_argument("--path")
-    p = commands.add_parser("approve"); p.add_argument("--action", required=True); p.add_argument("--scope", required=True); p.add_argument("--approval-reference", required=True)
+    p = commands.add_parser("approve"); p.add_argument("--action", required=True); p.add_argument("--scope", required=True); p.add_argument("--approval-reference", required=True); p.add_argument("--command-fingerprint")
     p = commands.add_parser("block"); p.add_argument("--reason", required=True); p.add_argument("--next-safe-step", required=True)
     p = commands.add_parser("resolve-blocker"); p.add_argument("blocker_id"); p.add_argument("--resolution", required=True); p.add_argument("--path", required=True)
     args = parser.parse_args(argv)
@@ -1455,6 +1489,12 @@ def main(argv=None):
             raw = args.argv
             cmd = raw[1:] if raw and raw[0] == "--" else raw
             output = run_task(root, args.task_id, cmd, args.allow_execution, args.timeout, args.idempotency_key, args.retry, args.confirm_safe_retry, args.approval_reference)
+        elif args.command == "fingerprint":
+            raw = args.argv
+            cmd = raw[1:] if raw and raw[0] == "--" else raw
+            if not valid_argv(cmd):
+                raise ValueError("provide a non-empty argv array of NUL-free strings after --")
+            output = {"command_fingerprint": argv_fingerprint(cmd)}
         elif args.command == "mark-work":
             result = mark_work(root,args.task_id,args.summary,args.path); output = {"revision":result["revision"],"task_status":result["tasks"][args.task_id]["status"]}
         elif args.command == "check":
@@ -1476,7 +1516,7 @@ def main(argv=None):
         elif args.command == "resolve-defect":
             result = resolve_defect(root,args.defect_id,args.root_cause,args.resolution,args.evidence,args.path); output = {"revision":result["revision"]}
         elif args.command == "approve":
-            result = record_approval(root,args.action,args.scope,args.approval_reference); output = {"revision":result["revision"]}
+            result = record_approval(root,args.action,args.scope,args.approval_reference,args.command_fingerprint); output = {"revision":result["revision"]}
         elif args.command == "resolve-blocker":
             result = resolve_blocker(root,args.blocker_id,args.resolution,args.path); output = {"revision":result["revision"]}
         else:
