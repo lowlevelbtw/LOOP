@@ -630,6 +630,46 @@ class EngineCase(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "continuation is CYCLE_LIMIT_REACHED"):
             self.run_write(key="blocked-after-cycle-cap")
 
+    def test_inventory_records_symlink_targets_without_following_them(self):
+        target_a = self.root.parent / (self.root.name + "-symlink-target-a")
+        target_b = self.root.parent / (self.root.name + "-symlink-target-b")
+        target_a.mkdir()
+        target_b.mkdir()
+        (target_a / "outside.txt").write_text("not part of the workspace", encoding="utf-8")
+        link_dir = self.root / "linked-dir"
+        link_file = self.root / "linked-file.txt"
+        try:
+            link_dir.symlink_to(target_a, target_is_directory=True)
+            link_file.symlink_to(target_a / "outside.txt")
+        except (OSError, NotImplementedError):
+            for path in (link_dir, link_file):
+                if path.is_symlink():
+                    path.unlink()
+            (target_a / "outside.txt").unlink()
+            target_a.rmdir()
+            target_b.rmdir()
+            self.skipTest("symlink creation is unavailable on this host")
+
+        try:
+            first, errors = engine.inventory(self.root)
+            self.assertEqual(errors, [])
+            self.assertEqual(first["linked-dir"], {"kind": "symlink", "target": str(target_a)})
+            self.assertEqual(first["linked-file.txt"], {"kind": "symlink", "target": str(target_a / "outside.txt")})
+            self.assertNotIn("linked-dir/outside.txt", first)
+
+            link_dir.unlink()
+            link_dir.symlink_to(target_b, target_is_directory=True)
+            second, errors = engine.inventory(self.root)
+            self.assertEqual(errors, [])
+            self.assertNotEqual(first["linked-dir"], second["linked-dir"])
+        finally:
+            for path in (link_dir, link_file):
+                if path.is_symlink():
+                    path.unlink()
+            (target_a / "outside.txt").unlink(missing_ok=True)
+            target_a.rmdir()
+            target_b.rmdir()
+
     def test_safe_relative_rejects_intermediate_symlink_traversal(self):
         outside = self.root.parent / (self.root.name + "-outside")
         outside.mkdir()
