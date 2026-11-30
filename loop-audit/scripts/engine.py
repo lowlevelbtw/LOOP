@@ -245,6 +245,20 @@ def validate_state_shape(state):
         attempts = task.get("attempts")
         if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 0:
             raise ValueError(f"malformed LOOP state: task {task_id} attempts are invalid")
+        reconciliation = task.get("uncertain_reconciliation")
+        if reconciliation is not None:
+            proof = reconciliation.get("evidence") if isinstance(reconciliation, dict) else None
+            if (
+                not isinstance(reconciliation, dict)
+                or reconciliation.get("outcome") not in {"APPLIED", "NOT_APPLIED"}
+                or not isinstance(reconciliation.get("reason"), str)
+                or not reconciliation["reason"].strip()
+                or not isinstance(proof, dict)
+                or not all(isinstance(proof.get(key), str) and proof[key].strip()
+                           for key in ("description", "path", "sha256"))
+                or not re.fullmatch(r"[0-9a-f]{64}", proof["sha256"])
+            ):
+                raise ValueError(f"malformed LOOP state: task {task_id} reconciliation record is invalid")
         criterion_ids = set()
         for criterion in task["acceptance"]:
             if (
@@ -278,6 +292,26 @@ def validate_state_shape(state):
     for field in ("executions", "agent_executions", "checkpoints", "defects", "approvals", "blockers", "evidence", "iterations"):
         if any(not isinstance(item, dict) for item in state[field]):
             raise ValueError(f"malformed LOOP state: {field} entries must be objects")
+
+    execution_statuses = {"RUNNING", "SUCCEEDED", "FAILED", "RUN_UNCERTAIN", "CANCELLED"}
+    for execution in state["executions"]:
+        attempt = execution.get("attempt")
+        if (
+            not isinstance(execution.get("id"), str) or not execution["id"]
+            or execution.get("task_id") not in state["tasks"]
+            or execution.get("status") not in execution_statuses
+            or not isinstance(execution.get("argv"), list) or not execution["argv"]
+            or any(not isinstance(arg, str) for arg in execution["argv"])
+            or isinstance(attempt, bool) or not isinstance(attempt, int) or attempt < 1
+            or not isinstance(execution.get("idempotency_key"), str) or not execution["idempotency_key"]
+        ):
+            raise ValueError("malformed LOOP state: execution receipt is invalid")
+    for task_id, task in state["tasks"].items():
+        if task["status"] == "RUN_UNCERTAIN" and not any(
+            item.get("task_id") == task_id and item.get("status") == "RUN_UNCERTAIN"
+            for item in state["executions"]
+        ):
+            raise ValueError(f"malformed LOOP state: uncertain task {task_id} has no uncertain execution receipt")
 
     blocker_statuses = {"OPEN", "RESOLVED"}
     for blocker in state["blockers"]:
