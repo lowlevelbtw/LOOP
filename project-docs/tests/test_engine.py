@@ -670,5 +670,23 @@ class EngineCase(unittest.TestCase):
             outside.unlink(missing_ok=True)
 
 
+    def test_load_state_rejects_malformed_top_level_collections(self):
+        state_path = self.root / ".loop" / "state.json"
+        data = json.loads(state_path.read_text(encoding="utf-8"))
+        data["tasks"] = []
+        state_path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "tasks must be an object"):
+            engine.load_state(self.root)
+
+    def test_load_state_rejects_invalid_nested_task_status(self):
+        self.plan()
+        state_path = self.root / ".loop" / "state.json"
+        data = json.loads(state_path.read_text(encoding="utf-8"))
+        data["tasks"]["write"]["status"] = {"status": "COMPLETED"}
+        state_path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "task write status is invalid"):
+            engine.load_state(self.root)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
