@@ -141,7 +141,7 @@ The installable unit is self-contained: one `SKILL.md`, its references/templates
 
 ## Runtime and Python helpers
 
-The controller and helpers use the Python 3 standard library only (Python 3.8+). `engine.py` is the local execution controller; its workspace-local `.loop/state.json` holds the single authoritative task graph, receipts, evidence hashes, checkpoints, approvals, defects, blockers, and recovery state. If the host cannot run Python, LOOP must disclose that limitation and must not claim controller persistence or command execution.
+The controller and helpers use the Python 3 standard library only (Python 3.8+). `engine.py` is the local execution controller; its workspace-local `.loop/state.json` holds the single authoritative task graph, receipts, persisted work-product references, evidence hashes, checkpoints, caller-attested approval records, defects, blockers, and recovery state. Every completed task requires an actual deliverable registered with `mark-work`; command logs are not deliverables. Live `status` checks hashes without requiring `resume`, and `resume` invalidates downstream task completion when a prerequisite becomes stale. The approval ledger does not authenticate the user: the host must enforce consent before invoking approval or execution commands. If the host cannot run Python, LOOP must disclose that limitation and must not claim controller persistence or command execution.
 
 | Script | Job |
 |---|---|
@@ -160,7 +160,7 @@ python3 loop-audit/scripts/snapshot_helper.py --help
 sha256sum -c project-docs/integrity/SHA256SUMS
 ```
 
-**Execution engine:** 34 behavioral tests passed in the current local run. The existing helper suite has a separate 27/27 result from its prior recorded run; it has not been rerun in this session. The checksum manifest lives under `project-docs/integrity/`.
+**Audit status:** the current branch now defines 44 engine behavioral tests after adding regression cases for task evidence, dependency invalidation, plan merging, recovery, and stop conditions. These latest engine changes have **not yet been executed in a local runtime**. The previously recorded 34-test engine run and 27-test helper run predate these changes and are not evidence for the current branch. The checksum manifest lives under `project-docs/integrity/`.
 
 ## Compatibility
 
