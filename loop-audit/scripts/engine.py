@@ -640,6 +640,8 @@ def run_task(root, task_id, argv, allow_execution, timeout, idempotency_key, ret
         )
         if not approved:
             raise PermissionError("no caller-attested approval receipt matches this task and reference; the host must authenticate user consent")
+        if not reconciliation_evidence_valid(root, task):
+            raise ValueError("uncertain-execution reconciliation proof changed; task requires manual reconciliation again")
         if any(x.get("idempotency_key") == idempotency_key for x in state["executions"]):
             raise ValueError("idempotency key has already been used")
         if task["status"] == "RUN_UNCERTAIN":
@@ -771,6 +773,8 @@ def mark_work(root, task_id, summary, output_path):
         task = state["tasks"].get(task_id)
         if not task or task["status"] not in {"READY", "SUCCEEDED"}:
             raise ValueError("work can be registered only for a READY host task or a SUCCEEDED local task")
+        if not reconciliation_evidence_valid(root, task):
+            raise ValueError("uncertain-execution reconciliation proof changed; task requires manual reconciliation again")
         if any(state["tasks"][dep]["status"] != "COMPLETED" for dep in task["depends_on"]):
             raise ValueError("task dependencies are not completed")
         task["status"] = "AWAITING_VERIFICATION"
@@ -790,11 +794,30 @@ def evidence_matches(root, evidence):
         return False
 
 
+def reconciliation_evidence_valid(root, task):
+    proof = task.get("uncertain_reconciliation")
+    return not proof or evidence_matches(root, proof.get("evidence") or {})
+
+
+def clear_task_verification(task):
+    task["work_evidence"] = None
+    for criterion in task["acceptance"]:
+        criterion["status"] = "NOT RUN"
+        criterion["evidence"] = None
+
+
 def reconcile_completed_tasks(root, state):
-    """Invalidate stale completed work before any downstream operation relies on it."""
+    """Invalidate stale work and reconciliation proof before downstream operations."""
     changed = []
     for task_id in topological(state["tasks"]):
         task = state["tasks"][task_id]
+        if task.get("uncertain_reconciliation") and not reconciliation_evidence_valid(root, task):
+            if task["status"] != "RUN_UNCERTAIN":
+                task["status"] = "RUN_UNCERTAIN"
+                clear_task_verification(task)
+                task["updated_utc"] = utc_now()
+                changed.append(task_id)
+            continue
         if task["status"] != "COMPLETED":
             continue
         dependencies_valid = all(
@@ -983,6 +1006,12 @@ def resume(root):
                     active.update({"status": "RUN_UNCERTAIN", "reconciled_utc": utc_now(),
                                    "reconciliation": "Process state cannot be assumed after interruption."})
         for task in state["tasks"].values():
+            proof_record = task.get("uncertain_reconciliation")
+            if proof_record and not reconciliation_evidence_valid(root, task):
+                if task["status"] != "RUN_UNCERTAIN":
+                    task["status"] = "RUN_UNCERTAIN"
+                    clear_task_verification(task)
+                    task["updated_utc"] = utc_now()
             for criterion in task["acceptance"]:
                 ev = criterion.get("evidence") or {}
                 if criterion["status"] == "PASSED" and not evidence_matches(root, ev):
@@ -1028,6 +1057,10 @@ def resume(root):
                     defect["reopened_reason"] = "resolution evidence changed or disappeared during resume"
         invalidated = invalidate_incomplete_dependents(state)
 
+        uncertain = sorted(
+            task["id"] for task in state["tasks"].values()
+            if task["status"] == "RUN_UNCERTAIN"
+        )
         base = state["baseline"]
         holder["reconciliation"] = {
             "uncertain_tasks": uncertain,
@@ -1043,6 +1076,58 @@ def resume(root):
         refresh_ready(state)
     mutate(root, change)
     return holder["reconciliation"]
+
+
+def reconcile_uncertain_task(root, task_id, outcome, reason, evidence_path):
+    """Record a reviewed outcome for a task whose process side effects were uncertain."""
+    if not isinstance(outcome, str) or outcome not in {"APPLIED", "NOT_APPLIED"}:
+        raise ValueError("outcome must be APPLIED or NOT_APPLIED")
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValueError("reconciliation requires a concrete reason")
+    path = safe_relative(root, evidence_path, must_exist=True)
+    proof = {
+        "description": reason.strip(),
+        "path": Path(evidence_path).as_posix(),
+        "sha256": digest_file(path),
+        "recorded_utc": utc_now(),
+    }
+    def change(state):
+        task = state["tasks"].get(task_id)
+        if not task:
+            raise ValueError(f"unknown task: {task_id}")
+        if task["status"] != "RUN_UNCERTAIN":
+            raise ValueError("only RUN_UNCERTAIN tasks can be reconciled")
+        execution = next(
+            (item for item in reversed(state["executions"])
+             if item.get("task_id") == task_id and item.get("status") == "RUN_UNCERTAIN"),
+            None,
+        )
+        if not execution:
+            raise ValueError("no uncertain execution receipt exists for this task")
+        execution["status"] = "SUCCEEDED" if outcome == "APPLIED" else "FAILED"
+        execution["reconciled_utc"] = utc_now()
+        execution["reconciliation"] = "Human-reviewed outcome: " + outcome + ". " + reason.strip()
+        task["uncertain_reconciliation"] = {
+            "outcome": outcome, "reason": reason.strip(), "evidence": proof,
+            "recorded_utc": utc_now(),
+        }
+        task["status"] = "SUCCEEDED" if outcome == "APPLIED" else "FAILED"
+        task["updated_utc"] = utc_now()
+        remaining = any(
+            item["id"] != task_id and item["status"] == "RUN_UNCERTAIN"
+            for item in state["tasks"].values()
+        )
+        if not remaining:
+            if state.get("continuation") == "RECONCILED_WITH_UNCERTAINTY":
+                state["continuation"] = "RECONCILED"
+            if state.get("continuation_before_blocked") == "RECONCILED_WITH_UNCERTAINTY":
+                state["continuation_before_blocked"] = "RECONCILED"
+        state["checkpoints"].append({
+            "at": utc_now(), "event": "UNCERTAIN_EXECUTION_RECONCILED",
+            "task_id": task_id, "outcome": outcome,
+            "evidence_path": proof["path"], "evidence_sha256": proof["sha256"],
+        })
+    return mutate(root, change)
 
 
 def record_agent(root, task_id, agent_name, invocation_ref, result_path):
@@ -1099,6 +1184,8 @@ def reopen_task(root, task_id, reason, evidence):
     if not all(isinstance(x, str) and x.strip() for x in (reason, evidence)):
         raise ValueError("reopening requires a diagnosis and evidence")
     def change(state):
+        reconcile_completed_tasks(root, state)
+        refresh_ready(state)
         task = state["tasks"].get(task_id)
         allowed = {"FAILED", "VERIFICATION_FAILED", "AWAITING_VERIFICATION", "VERIFIED", "COMPLETED"}
         if not task or task["status"] not in allowed:
@@ -1214,6 +1301,8 @@ def status(root):
     task_statuses = {key: value["status"] for key, value in tasks.items()}
     for task_id in topological(tasks):
         task = tasks[task_id]
+        if task.get("uncertain_reconciliation") and not reconciliation_evidence_valid(root, task):
+            task_statuses[task_id] = "RUN_UNCERTAIN"
         deps_valid = all(task_statuses[dep] == "COMPLETED" for dep in task["depends_on"])
         if task_statuses[task_id] == "COMPLETED":
             if not deps_valid:
@@ -1280,6 +1369,7 @@ def main(argv=None):
     p = commands.add_parser("check"); p.add_argument("task_id"); p.add_argument("criterion_id"); p.add_argument("--status", required=True); p.add_argument("--evidence", required=True); p.add_argument("--path")
     p = commands.add_parser("complete"); p.add_argument("task_id")
     p = commands.add_parser("reopen"); p.add_argument("task_id"); p.add_argument("--reason", required=True); p.add_argument("--evidence", required=True)
+    p = commands.add_parser("reconcile-uncertain"); p.add_argument("task_id"); p.add_argument("--outcome", choices=("APPLIED", "NOT_APPLIED"), required=True); p.add_argument("--reason", required=True); p.add_argument("--evidence-path", required=True)
     p = commands.add_parser("agent-result"); p.add_argument("task_id"); p.add_argument("--agent", required=True); p.add_argument("--invocation-ref", required=True); p.add_argument("--result-file", required=True)
     p = commands.add_parser("cancel"); p.add_argument("task_id", nargs="?")
     p = commands.add_parser("defect"); p.add_argument("defect_id"); p.add_argument("--severity", required=True); p.add_argument("--description", required=True); p.add_argument("--evidence", required=True)
@@ -1312,6 +1402,9 @@ def main(argv=None):
             result = complete_task(root,args.task_id); output = {"revision":result["revision"],"task_status":result["tasks"][args.task_id]["status"]}
         elif args.command == "reopen":
             result = reopen_task(root,args.task_id,args.reason,args.evidence); output = {"revision":result["revision"],"task_status":result["tasks"][args.task_id]["status"]}
+        elif args.command == "reconcile-uncertain":
+            result = reconcile_uncertain_task(root,args.task_id,args.outcome,args.reason,args.evidence_path)
+            output = {"revision":result["revision"],"task_status":result["tasks"][args.task_id]["status"]}
         elif args.command == "agent-result": output = record_agent(root,args.task_id,args.agent,args.invocation_ref,args.result_file)
         elif args.command == "cancel":
             result = cancel(root,args.task_id); output = {"revision":result["revision"],"continuation":result["continuation"]}
