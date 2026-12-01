@@ -40,15 +40,26 @@ LOOP is designed to work with the tools an agent already has. It does not preten
 
 ## How it works
 
-**LOCATE** → Understand the objective, inspect the workspace and check which tools and permissions are available.
+The diagram shows the full cycle. LOOP does not simply move forward and stop: it checks the saved result, corrects what it can safely correct, and checks again. When the result is good enough, it reports the evidence. When it cannot proceed safely, it says why.
 
-**OPERATE** → Break the work into manageable tasks, respect dependencies and carry out the plan within the agreed scope.
+```mermaid
+flowchart TD
+    A[User objective] --> B[LOCATE<br/>Inspect workspace, scope, tools and permissions]
+    B --> C[OPERATE<br/>Build a bounded task graph and carry out the work]
+    C --> D[OBSERVE<br/>Re-open saved outputs and check the evidence]
+    D --> E{Do the results meet the requirements?}
+    E -->|Not yet, safe correction available| F[PERFECT<br/>Make a focused, reversible fix]
+    F --> D
+    E -->|Yes| G[Report what was completed and verified]
+    E -->|Blocked or uncertain| H[Explain the blocker and what is needed next]
+```
 
-**OBSERVE** → Open the saved results, compare them with the requirements and gather evidence.
-
-**PERFECT** → Fix what needs attention without disturbing unrelated work, then check the result again.
-
-If the requirements are met, LOOP reports what was completed and how it was checked. If work is blocked or the result is uncertain, it explains what is missing instead of claiming success.
+| Stage | What happens |
+|---|---|
+| **LOCATE** | Understand the objective, inspect the workspace and check which tools and permissions are available. |
+| **OPERATE** | Break the work into manageable tasks, respect dependencies and carry out the plan within the agreed scope. |
+| **OBSERVE** | Open saved results, compare them with the requirements and gather evidence. |
+| **PERFECT** | Correct what needs attention without disturbing unrelated work, then check the result again. |
 
 ## The principles behind it
 
