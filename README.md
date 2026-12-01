@@ -22,7 +22,7 @@
 
 <div align="center">
 
-> **“If you can't invest money yet, invest your time until you can.”**
+> **“When you don't have money to invest, invest your time until you have money to invest.”**
 >
 > — Ritvik
 
