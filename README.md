@@ -2,7 +2,7 @@
 
 **LOOP** (LOCATE → OPERATE → OBSERVE → PERFECT) is a portable, evidence-oriented coordination skill for complex work performed by AI agents and tools. It provides one coordinator with bounded task planning, optional host-native delegation, persisted-state validation, evidence provenance, controlled recovery, and honest completion reporting.
 
-> **Release target: public pre-release (`v0.3.1`, prepared for publication).** The exact v0.3.1 implementation candidate passed an independent Gemini re-audit. This public pre-release is licensed under Apache-2.0. Live host compatibility remains untested and is not certified; see [`host-adapter-matrix.md`](host-adapter-matrix.md).
+> **Public pre-release: `v0.3.1`.** The Orchestrator source tree is published on the public `main` branch of [`lowlevelbtw/LOOP`](https://github.com/lowlevelbtw/LOOP) at commit `2a9f51661e1672d73c92b9dbe9dc5393f40a5de6`. The matching GitHub Release/tag has not yet been created. The implementation candidate passed an independent Gemini re-audit; this pre-release is licensed under Apache-2.0. Live host compatibility remains untested and is not certified; see [`host-adapter-matrix.md`](host-adapter-matrix.md).
 
 ## What LOOP is—and is not
 

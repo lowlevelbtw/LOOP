@@ -10,9 +10,9 @@ This checklist distinguishes the public v0.3.1 pre-release from later host-compa
 - [x] README, changelog, security-reporting route, support route, and host limitations are documented.
 - [x] Creator QA recorded 127 unique acceptance scenarios and 49 executable validator mappings.
 - [x] Owner designated the existing public repository `lowlevelbtw/LOOP` as the publication target and authorized replacing its current `main` tree with this Orchestrator skill.
-- [ ] Verify the new `main` commit and complete remote tree; confirm the former `loop-audit` source files are absent from the current tree. Git history and other branches are not rewritten.
+- [x] Verify the new `main` commit and complete remote tree; 47 files are present and the former `loop-audit` / `project-docs` paths are absent from the current tree. Git history and other branches were not rewritten. Commit: `2a9f51661e1672d73c92b9dbe9dc5393f40a5de6`.
 - [ ] Enable GitHub private vulnerability reporting in repository settings, then verify the reporting path described in `SECURITY.md`.
-- [ ] Confirm GitHub Actions CI passes from the clean public repository.
+- [x] Confirm GitHub Actions CI passes on Python 3.11, 3.12, and 3.13 from the pushed commit.
 - [ ] Create the `v0.3.1` GitHub pre-release from the verified commit and attach the matching release archive and checksum file.
 
 ## Host compatibility certification — separate, not required to publish this pre-release

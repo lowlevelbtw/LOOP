@@ -1,6 +1,6 @@
 # Release Status — v0.3.1
 
-**State:** public pre-release package prepared; not yet published, not a stable release, and not host-certified.
+**State:** public v0.3.1 source tree published on `main` at commit `2a9f51661e1672d73c92b9dbe9dc5393f40a5de6`. A GitHub Release/tag is still pending. This is not a stable release and is not host-certified.
 
 ## Implementation and independent audit
 
@@ -8,7 +8,7 @@ The v0.3.1 implementation candidate was independently re-audited by Gemini with 
 
 `1ee61da307c9aa2d3c92e2c1ffc5b0caf0b73916b4ca1374babeaf23a2fec2eb`
 
-This release-preparation package changes release metadata, licensing, and publication documentation only. It does not alter the validator, schemas, runtime instructions, tests, fixtures, or approved Stage 2/3 baseline documents.
+The public tree preserves the validator, schemas, runtime instructions, tests, fixtures, and approved Stage 2/3 baseline documents from the candidate. Only release metadata, licensing, and publication documentation were added or adjusted.
 
 ## Known low-severity observation
 
