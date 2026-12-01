@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/loop-orchestrator/task-result.schema.json",
+  "title": "LOOP Worker Task Result (descriptive interchange contract)",
+  "description": "Structured worker return contract. A worker report is untrusted evidence and never directly changes canonical task status.",
+  "type": "object",
+  "required": [
+    "task_id",
+    "worker_invocation_id",
+    "outcome",
+    "actions_performed",
+    "artifacts",
+    "evidence",
+    "assumptions_and_limitations",
+    "unresolved_issues",
+    "late_result",
+    "suggested_next_step"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "worker_invocation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "outcome": {
+      "enum": [
+        "completed",
+        "partial",
+        "blocked",
+        "failed",
+        "uncertain"
+      ]
+    },
+    "actions_performed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "action",
+          "observed_result"
+        ],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "observed_result": {
+            "type": "string"
+          },
+          "tool_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "location",
+          "operation"
+        ],
+        "properties": {
+          "location": {
+            "type": "string"
+          },
+          "operation": {
+            "enum": [
+              "created",
+              "modified",
+              "read",
+              "deleted",
+              "unknown"
+            ]
+          },
+          "content_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "persisted": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "evidence_type",
+          "source",
+          "observed_at",
+          "result_summary"
+        ],
+        "properties": {
+          "evidence_type": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result_summary": {
+            "type": "string"
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "assumptions_and_limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "unresolved_issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "late_result": {
+      "type": "boolean"
+    },
+    "suggested_next_step": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": true
+}

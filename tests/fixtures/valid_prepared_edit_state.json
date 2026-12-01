@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "run_id": "run-fixture-001",
+  "state_revision": 0,
+  "created_at": "2026-12-01T08:00:00Z",
+  "updated_at": "2026-12-01T08:00:00Z",
+  "objective_contract": {
+    "objective_id": "objective-001",
+    "objective": "Create and verify a sample artifact.",
+    "required_criteria": [
+      {
+        "criterion_id": "criterion-001",
+        "claim": "The artifact is persisted and readable.",
+        "required": true,
+        "verification_method": "Re-open the saved artifact and inspect it.",
+        "required_evidence_types": [
+          "artifact_inspection"
+        ]
+      }
+    ],
+    "optional_criteria": [],
+    "scope_in": [
+      "sample-output.txt"
+    ],
+    "scope_out": [],
+    "constraints": [],
+    "approval_gates": [],
+    "verification_strategy": {
+      "criterion-001": "artifact_inspection"
+    },
+    "stop_conditions": [
+      "budget_exhausted"
+    ],
+    "budget_profile": {
+      "max_tasks": 40,
+      "max_tool_invocations": 120,
+      "max_worker_invocations": 8,
+      "max_delegation_depth": 1,
+      "max_concurrent_write_workers": 1,
+      "max_concurrent_read_workers": 3,
+      "max_attempts_per_task": 2,
+      "max_perfect_cycles": 3,
+      "max_unproductive_cycles": 2
+    }
+  },
+  "run_status": "ACTIVE",
+  "status_reason": "Planning is ready for execution.",
+  "workspace_identity": {
+    "canonical_location": "/workspace/loop-fixture",
+    "repository_id": null,
+    "revision": null,
+    "fingerprint": null
+  },
+  "environment_snapshot": {
+    "platform": "test-fixture"
+  },
+  "capability_snapshot": [],
+  "budget_profile": {
+    "max_tasks": 40,
+    "max_tool_invocations": 120,
+    "max_worker_invocations": 8,
+    "max_delegation_depth": 1,
+    "max_concurrent_write_workers": 1,
+    "max_concurrent_read_workers": 3,
+    "max_attempts_per_task": 2,
+    "max_perfect_cycles": 3,
+    "max_unproductive_cycles": 2
+  },
+  "budget_usage": {
+    "tasks_created": 1,
+    "tool_invocations": 0,
+    "worker_invocations": 0,
+    "perfect_cycles": 0,
+    "unproductive_cycles": 0,
+    "peak_concurrent_write_workers": 0,
+    "peak_concurrent_read_workers": 0,
+    "max_delegation_depth_observed": 0
+  },
+  "tasks": [
+    {
+      "task_id": "task-001",
+      "title": "Create sample artifact",
+      "objective": "Create and inspect sample-output.txt.",
+      "status": "PLANNED",
+      "required_dependencies": [],
+      "optional_dependencies": [],
+      "owner": {
+        "type": "coordinator",
+        "id": "coordinator"
+      },
+      "execution_mode": "sequential",
+      "read_scope": [],
+      "write_scope": [
+        "sample-output.txt"
+      ],
+      "required_capabilities": [],
+      "deliverables": [
+        {
+          "path": "sample-output.txt",
+          "expected_type": "text"
+        }
+      ],
+      "acceptance_criteria": [
+        "File exists and contains expected content."
+      ],
+      "attempt_ids": [
+        "attempt-001"
+      ],
+      "max_attempts": 2,
+      "evidence_ids": [],
+      "permission_class": "A1",
+      "verification_plan": {
+        "method": "read file from disk",
+        "required_evidence_types": [
+          "artifact_inspection"
+        ],
+        "persisted_artifact_readback": true,
+        "falsification_method": "Check expected text is present."
+      },
+      "source_revisions": []
+    }
+  ],
+  "attempts": [
+    {
+      "attempt_id": "attempt-001",
+      "task_id": "task-001",
+      "ordinal": 1,
+      "status": "STARTED",
+      "started_at": "2026-12-01T08:00:00Z"
+    }
+  ],
+  "workers": [],
+  "actions": [],
+  "edits": [
+    {
+      "edit_id": "edit-001",
+      "run_id": "run-fixture-001",
+      "task_id": "task-001",
+      "attempt_id": "attempt-001",
+      "target": "README.md",
+      "status": "PREPARED",
+      "target_existed": true,
+      "pre_edit_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "preimage_ref": "evidence/preimage-readme.txt",
+      "post_edit_hash": null,
+      "created_at": "2026-12-01T08:00:00Z",
+      "intended_change": "Add one documented command.",
+      "intended_patch_ref": "patches/edit-001.diff",
+      "repository_id": "repo-fixture",
+      "base_revision": "abc123",
+      "ownership_state": "LOOP_OWNED",
+      "evidence_ids": []
+    }
+  ],
+  "approvals": [],
+  "evidence": [],
+  "criterion_results": [
+    {
+      "criterion_id": "criterion-001",
+      "status": "NOT_EVALUATED",
+      "evidence_ids": []
+    }
+  ],
+  "checkpoints": [],
+  "open_risks": [],
+  "pending_user_input": null,
+  "write_freeze": null
+}
