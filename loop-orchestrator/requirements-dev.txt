@@ -1,5 +1,0 @@
-# Development-only dependencies for Draft 2020-12 schema parity tests.
-# rfc3339-validator enables jsonschema's date-time FormatChecker implementation.
-# The shipped runtime validator imports neither package.
-jsonschema>=4.20,<5
-rfc3339-validator>=0.1.4

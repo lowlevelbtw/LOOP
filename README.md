@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/loop-eye.png" alt="LOOP monochrome eye emblem" width="760">
+  <img src="assets/loop-eye.png" alt="LOOP eye emblem" width="760">
 </p>
 
 <h1 align="center">LOOP</h1>
@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  A portable orchestration skill for AI agents and tools.
+  A practical orchestration skill for AI agents and tools.
 </p>
 
 <p align="center">
@@ -22,9 +22,9 @@
 
 <div align="center">
 
-> **“When you don't have money to invest, invest your time — until you have money to invest.”**
+> **“If you can't invest money yet, invest your time until you can.”**
 >
-> — **𝐑𝐈𝐓𝐕𝐈𝐊**
+> — Ritvik
 
 </div>
 
@@ -32,110 +32,104 @@
 
 ## What is LOOP?
 
-LOOP (**L**OCATE → **O**PERATE → **O**BSERVE → **P**ERFECT) is a portable Agent Skill for coordinating complex, multi-step work across AI agents and tools.
+LOOP stands for **LOCATE, OPERATE, OBSERVE and PERFECT**. It is a skill that helps an AI agent manage work that has several steps, dependencies and things that need to be checked before the job can be called finished.
 
-It gives one coordinator responsibility for the objective, task graph, permissions, persisted state, integration, and final verification. Work is broken into bounded tasks; delegation is optional and uses only capabilities the current host actually provides.
+The idea is straightforward: understand the task before acting, make a workable plan, keep track of what happens, and check the actual results. One coordinator stays responsible for the overall job. It can delegate smaller tasks when the host supports that, but it remains responsible for bringing the work together and checking the outcome.
 
-**No fictional tool calls. No unbounded agent loops. No “completed” without evidence.**
+LOOP is designed to work with the tools an agent already has. It does not pretend that a host can do something it cannot.
 
-## The operating cycle
+## How it works
 
-```mermaid
-flowchart TD
-    A[User objective] --> B[LOCATE<br/>Inspect workspace, scope, tools and permissions]
-    B --> C[OPERATE<br/>Build a bounded task graph and execute safely]
-    C --> D[OBSERVE<br/>Re-read persisted outputs and test claims]
-    D --> E{Required criteria pass?}
-    E -->|No, safe fix exists| F[PERFECT<br/>Make a narrow, reversible correction]
-    F --> D
-    E -->|Yes| G[Evidence-backed completion report]
-    E -->|Blocked or uncertain| H[Stop honestly and report the next decision]
-```
+**LOCATE** → Understand the objective, inspect the workspace and check which tools and permissions are available.
 
-| Phase | Responsibility |
-|---|---|
-| **LOCATE** | Establish the objective, acceptance criteria, existing work, available capabilities, permissions and constraints. |
-| **OPERATE** | Build a dependency-aware task graph, assign bounded work, and coordinate only real host-native tools or agents. |
-| **OBSERVE** | Re-open persisted artifacts, inspect authoritative state, link evidence to claims and attempt to falsify results. |
-| **PERFECT** | Apply minimal, guarded fixes; re-run affected checks; preserve user changes; stop when complete or unsafe to continue. |
+**OPERATE** → Break the work into manageable tasks, respect dependencies and carry out the plan within the agreed scope.
 
-## What makes it different?
+**OBSERVE** → Open the saved results, compare them with the requirements and gather evidence.
 
-- **One accountable coordinator.** Workers return results; they do not own global state or declare the run complete.
-- **Sequential by default.** Parallel writes require proven independence and isolation. Unknown writers cause a write freeze and reconciliation.
-- **Approval bound to the action.** Consequential actions require approval for the exact target, parameters, scope and intended effect.
-- **Edit-specific recovery.** LOOP records pre-edit state and avoids blanket resets that could erase user work.
-- **Evidence before status.** A worker's summary is a claim, not proof. Material outputs are re-read and checked against acceptance criteria.
-- **Finite execution.** Task, tool, worker, retry and remediation budgets prevent endless loops.
+**PERFECT** → Fix what needs attention without disturbing unrelated work, then check the result again.
 
-## What LOOP is—and is not
+If the requirements are met, LOOP reports what was completed and how it was checked. If work is blocked or the result is uncertain, it explains what is missing instead of claiming success.
 
-LOOP is an instruction skill plus a Python standard-library validator for persisted run state. It is **not** a universal agent runtime, process supervisor, sandbox, distributed lock service, transaction manager, or proof that an external action occurred.
+## The principles behind it
 
-A skill cannot create host permissions, guarantee worker isolation, terminate a process, or make an external service transactional. Those capabilities must be discovered and tested in the actual environment. The validator checks persisted records and internal consistency; it does not establish external truth.
+**Keep one coordinator accountable.** Delegated workers can help with individual tasks, but they do not own the overall plan or decide that the whole job is complete.
+
+**Do not rush into parallel work.** Tasks should run in parallel only when their dependencies and write boundaries are understood. If another worker might be changing the same workspace, LOOP takes the safer route and pauses affected writes until the situation is clear.
+
+**Get approval for consequential actions.** Approval must cover the actual action, including its target and important parameters. A general instruction is not permission to make unrelated changes.
+
+**Protect existing work.** Before changing a file, LOOP records the state it is about to change. It avoids broad resets or rollbacks that could erase work belonging to the user or another contributor.
+
+**Check the result, not just the report.** A worker saying that something worked is useful information, but it is not proof. Important outputs must be opened again and checked against the task requirements.
+
+**Know when to stop.** Runs have limits on tasks, tool calls, retries and correction cycles. If progress is blocked or the result cannot be verified, LOOP should say so instead of continuing indefinitely.
+
+## What LOOP can and cannot do
+
+LOOP is an instruction skill with a Python validator for checking saved run-state records. It can help an agent plan work, coordinate available tools, keep a record of decisions and check whether its saved state is internally consistent.
+
+It is not an agent runtime, a sandbox, a process manager or a distributed locking service. It cannot grant permissions, guarantee that two agents are isolated, stop a process just by asking it to stop, or prove that an external service carried out an action. Those things depend on the host and environment.
+
+The validator has a similarly specific job: it checks the records it is given. A successful validation does not prove that an external action happened or that an output is correct in the real world.
 
 ## Install
 
-Install only the skill directory:
+Install the skill with the Skills CLI:
 
-```bash
-npx skills add lowlevelbtw/LOOP --skill loop-orchestrator
-```
+    npx skills add lowlevelbtw/LOOP --skill loop-orchestrator
 
-For manual installation, copy `loop-orchestrator/` into the host's skills directory using the instructions in [`loop-orchestrator/host-adapter-matrix.md`](loop-orchestrator/host-adapter-matrix.md). The skill entry point is [`loop-orchestrator/SKILL.md`](loop-orchestrator/SKILL.md).
+For a manual installation, copy the loop-orchestrator/ directory into the skills location used by your agent. The skill starts from [SKILL.md](loop-orchestrator/SKILL.md). Host-specific notes are in the [adapter matrix](loop-orchestrator/host-adapter-matrix.md).
 
-## Use
+The exact installation location and activation command depend on the host. Check its instructions rather than assuming every agent handles skills in the same way.
 
-Ask your agent to use `loop-orchestrator` for a multi-step objective that needs planning, controlled execution, verification and a clear completion gate. The host determines the exact skill discovery and invocation syntax; see the host matrix rather than assuming every client behaves identically.
+## Run the validator
 
-To validate persisted state from the installed skill directory:
+From inside the installed loop-orchestrator directory, run:
 
-```bash
-python scripts/validate_state.py path/to/state.json
-python scripts/validate_state.py path/to/current-state.json --previous-state path/to/previous-state.json
-python scripts/validate_state.py --kind task-result path/to/task-result.json
-```
+    python scripts/validate_state.py path/to/state.json
+    python scripts/validate_state.py path/to/current-state.json --previous-state path/to/previous-state.json
+    python scripts/validate_state.py --kind task-result path/to/task-result.json
 
-The validator uses only the Python standard library. For development and schema-parity checks, see [`loop-orchestrator/CONTRIBUTING.md`](loop-orchestrator/CONTRIBUTING.md).
+The validator uses Python's standard library. It checks the structure and consistency of saved state. When you provide a previous state, it can also check the recorded transitions. Without one, it cannot verify the history of those transitions.
 
-## Tests and evidence
+For development setup and the full test commands, see [CONTRIBUTING.md](loop-orchestrator/CONTRIBUTING.md).
 
-The acceptance catalogue contains **127 scenarios**, including `AUTO_VALIDATOR`, `BOTH` and `MANUAL_HOST` cases. Automated tests cover the validator and regression scenarios; manual/host cases are not counted as passing merely because unit tests pass.
+## Tests and compatibility
 
-GitHub Actions runs the test suite on Python **3.11, 3.12 and 3.13**. The host-specific compatibility matrix remains explicit about what has and has not been tested.
+The project includes 127 acceptance scenarios. Some are covered by the automated validator tests; others need a real coordinator or host to carry them out. A scenario is not considered tested just because a related unit test passes.
 
-## Compatibility status
+GitHub Actions runs the automated checks on Python 3.11, 3.12 and 3.13.
 
-The public v0.3.1 pre-release has passed the independent implementation-candidate audit and repository CI. **Live host compatibility remains NOT RUN** for Claude Code, Codex CLI and Antigravity CLI; Gemini CLI is treated as a legacy/enterprise profile where applicable. Do not interpret documentation or CI success as host certification.
+The v0.3.1 implementation candidate passed an independent review, and the repository's automated checks are passing. Live compatibility testing with Claude Code, Codex CLI and Antigravity CLI has not yet been completed. Gemini CLI is listed only as a legacy or enterprise profile where relevant.
 
-See [`loop-orchestrator/host-adapter-matrix.md`](loop-orchestrator/host-adapter-matrix.md) and [`loop-orchestrator/docs/CANDIDATE_STATUS.md`](loop-orchestrator/docs/CANDIDATE_STATUS.md).
+That distinction matters: passing the code tests does not mean every host integration has been tested. The [host adapter matrix](loop-orchestrator/host-adapter-matrix.md) records the current status.
 
 ## Repository layout
 
-```text
-LOOP/
-├── assets/                  project artwork
-├── loop-orchestrator/       install this directory as the skill
-│   ├── SKILL.md
-│   ├── references/
-│   ├── schemas/
-│   ├── scripts/
-│   ├── tests/
-│   └── docs/
-├── .github/workflows/       CI automation
-├── LICENSE
-├── NOTICE
-└── README.md
-```
+    LOOP/
+    ├── assets/                  project artwork
+    ├── loop-orchestrator/       installable skill and its source
+    │   ├── SKILL.md
+    │   ├── references/
+    │   ├── schemas/
+    │   ├── scripts/
+    │   ├── tests/
+    │   └── docs/
+    ├── .github/workflows/       automated checks
+    ├── LICENSE
+    ├── NOTICE
+    └── README.md
 
-The repository root stays presentation-focused; implementation, tests and maintainer material live inside the installable skill directory.
+The repository root is kept small so the project is easy to browse. The skill, its tests and its supporting documentation live together in loop-orchestrator/.
 
-## Contribute
+## Contributing
 
-Focused bug reports and pull requests are welcome. Include reproduction steps, exact host/version details, tests actually run and the evidence supporting the claim. Read [`loop-orchestrator/CONTRIBUTING.md`](loop-orchestrator/CONTRIBUTING.md) first. Never include secrets or private workspace data in public issues.
+Bug reports and focused pull requests are welcome. If you report a problem, include the steps needed to reproduce it, the host and version involved, the checks you actually ran and what those checks showed.
+
+Please read [CONTRIBUTING.md](loop-orchestrator/CONTRIBUTING.md) before opening a pull request. Do not post passwords, API keys, private files or other sensitive workspace information in public issues.
 
 ## License
 
-Apache License 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Copyright © 2026 Ritvik Raj.
+LOOP is licensed under the Apache License, Version 2.0. Read [LICENSE](LICENSE) and [NOTICE](NOTICE) for the full terms and attribution.
 
-<p align="center"><strong>𝐑𝐈𝐓𝐕𝐈𝐊</strong></p>
+Copyright © 2026 Ritvik Raj.
