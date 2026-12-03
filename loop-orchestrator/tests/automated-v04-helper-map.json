@@ -86,7 +86,8 @@
       "id": "M-014",
       "test_methods": [
         "WorktreeManagerTests.test_dirty_worktree_cannot_be_removed",
-        "WorktreeManagerTests.test_existing_worktree_is_not_overwritten"
+        "WorktreeManagerTests.test_existing_worktree_is_not_overwritten",
+        "WorktreeManagerTests.test_ignored_files_prevent_worktree_removal"
       ]
     },
     {
@@ -105,7 +106,8 @@
       "id": "M-017",
       "test_methods": [
         "ProjectMemoryTests.test_memory_expiry_must_be_future_and_within_one_year",
-        "ProjectMemoryTests.test_memory_is_project_scoped_and_evidence_linked"
+        "ProjectMemoryTests.test_memory_is_project_scoped_and_evidence_linked",
+        "ProjectMemoryTests.test_memory_requires_at_least_one_source_evidence_id"
       ]
     },
     {

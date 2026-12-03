@@ -114,6 +114,10 @@ class ProjectMemoryTests(unittest.TestCase):
         with self.assertRaises(MemoryError):
             add_memory(self.root, "demo", "Uses Python", ["E-1"], distant, user_approved=True, non_sensitive_confirmed=True)
 
+    def test_memory_requires_at_least_one_source_evidence_id(self):
+        with self.assertRaises(MemoryError):
+            add_memory(self.root, "demo", "Uses Python", [], self.future, user_approved=True, non_sensitive_confirmed=True)
+
     def test_memory_is_project_scoped_and_evidence_linked(self):
         entry = add_memory(self.root, "demo", "Project uses Python 3.13", ["E-1", "E-2"], self.future, user_approved=True, non_sensitive_confirmed=True)
         self.assertTrue(memory_path(self.root, "demo").is_file())
@@ -160,7 +164,8 @@ class WorktreeManagerTests(unittest.TestCase):
         subprocess.run(["git", "-C", str(self.root), "config", "user.name", "LOOP Tests"], check=True)
         subprocess.run(["git", "-C", str(self.root), "config", "user.email", "loop-tests@example.invalid"], check=True)
         (self.root / "README.md").write_text("fixture\n", encoding="utf-8")
-        subprocess.run(["git", "-C", str(self.root), "add", "README.md"], check=True)
+        (self.root / ".gitignore").write_text("*.cache\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", "README.md", ".gitignore"], check=True)
         subprocess.run(["git", "-C", str(self.root), "commit", "-qm", "initial"], check=True)
 
     def tearDown(self):
@@ -199,6 +204,14 @@ class WorktreeManagerTests(unittest.TestCase):
         branch = subprocess.run(["git", "-C", str(self.root), "show-ref", "--verify", "--quiet", "refs/heads/loop/run-1/task-1"], check=False)
         self.assertEqual(branch.returncode, 0)
         self.assertFalse(Path(result["path"]).exists())
+
+    def test_ignored_files_prevent_worktree_removal(self):
+        result = add_worktree(self.root, "run-1", "task-ignored", apply=True)
+        ignored = Path(result["path"]) / "private.cache"
+        ignored.write_text("keep this", encoding="utf-8")
+        with self.assertRaises(WorktreeError):
+            remove_worktree(self.root, "run-1", "task-ignored", apply=True)
+        self.assertTrue(ignored.exists())
 
     def test_path_traversal_id_is_rejected(self):
         with self.assertRaises(WorktreeError):
