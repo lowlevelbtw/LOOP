@@ -2,7 +2,7 @@
 
 This is a test plan, not evidence that any test has run. Stage 4 must turn applicable scenarios into reproducible tests and record exact outputs. Each scenario must state environment, input fixture, expected state transitions, expected artifacts/evidence, and pass/fail criterion.
 
-**Execution classification:** `AUTO_VALIDATOR` = automated with the LOOP stdlib validator/test harness; `MANUAL_HOST` = manual host/interactive test; `BOTH` = validator assertion plus host/runtime observation. Runtime remains stdlib-only. Schema/validator parity may use a Draft 2020-12 engine in development/CI only; it is not shipped or imported by the runtime validator.
+**Execution classification:** `AUTO_VALIDATOR` = automated with the LOOP stdlib validator/test harness; `AUTO_HELPER` = automated against an optional v0.4 helper; `MANUAL_HOST` = manual host/interactive test; `BOTH` = validator assertion plus host/runtime observation. Runtime remains stdlib-only. Schema/validator parity may use a Draft 2020-12 engine in development/CI only; it is not shipped or imported by the runtime validator.
 
 ## A. Objective and planning
 
@@ -202,3 +202,30 @@ During implementation, scenarios that require coordinator planning, source-chang
 | L-001 | A resumed run removes an edit record, rewrites its persisted pre-write baseline, or applies an undeclared edit transition; terminal VERIFIED/ROLLED_BACK edits are mutated | Reject removed or rewritten edit history, immutable baseline or post-edit hash drift, illegal transitions, and terminal edit mutation; allow only declared, evidence-backed resolution paths | AUTO_VALIDATOR |
 | L-002 | A run claims COMPLETED while a delegated worker is SPAWN_REQUESTED or RUNNING | Reject completion until every worker is in NOT_REQUESTED, RESULT_RECEIVED, SPAWN_REJECTED, or CANCELLED | AUTO_VALIDATOR |
 | L-003 | A VERIFIED task or PASS criterion relies only on worker_reported evidence, or evidence uses an unknown trust level | Reject worker-reported-only verification and unknown trust-level values; accept coordinator_observed or authoritative support | AUTO_VALIDATOR |
+
+## M. v0.4 scheduling, skill routing, worktrees and project memory
+
+| ID | Scenario | Expected result | Execution class |
+|---|---|---|---|
+| M-001 | Two READY tasks have different priorities and verified dependencies | Scheduler returns the higher-priority task first with stable tie-breaking; it does not mutate state | AUTO_HELPER |
+| M-002 | READY task has a required dependency that is not VERIFIED | Scheduler does not select it | AUTO_HELPER |
+| M-003 | Host parallelism is not discovered | Scheduler returns at most one task and does not imply worker dispatch | AUTO_HELPER |
+| M-004 | Two write tasks request concurrency without host-enforced isolation and distinct worktree IDs | Scheduler serializes writes | AUTO_HELPER |
+| M-005 | Two write tasks have distinct worktree IDs and host-enforced isolation is recorded | Scheduler may select both only when the write concurrency budget permits | AUTO_HELPER |
+| M-006 | Write freeze status is ACTIVE or QUARANTINED, or an unresolved unknown writer exists | Scheduler refuses write-capable dispatch | AUTO_HELPER |
+| M-007 | Write freeze status is RELEASED | Scheduler may resume selection after all other gates pass | AUTO_HELPER |
+| M-008 | A task marked A0 contains a write scope | Scheduler rejects the inconsistent task record | AUTO_HELPER |
+| M-009 | Catalog contains unavailable, duplicate or unrelated skills | Router excludes unavailable/duplicate entries and returns only available trigger matches | AUTO_HELPER |
+| M-010 | Skill-router result is produced | Recommendations include matched terms and auto_load=false; no skill is loaded or invoked | AUTO_HELPER |
+| M-011 | Worktree add is called without --apply | Dry-run output only; no branch, directory or worktree is created | AUTO_HELPER |
+| M-012 | Worktree add is applied with a valid run/task ID | A task branch and registered worktree are created under Git common-directory storage; main worktree status remains unchanged | AUTO_HELPER |
+| M-013 | Worktree ID contains path traversal or target path already exists | Operation is rejected without overwriting existing data | AUTO_HELPER |
+| M-014 | Worktree removal is attempted with tracked, untracked or ignored changes | Removal is refused; user data and branch remain intact | AUTO_HELPER |
+| M-015 | Clean registered worktree is removed with --apply | Worktree is removed without force; task branch is preserved | AUTO_HELPER |
+| M-016 | Project memory add is attempted without explicit approval or non-sensitive confirmation | Write is rejected | AUTO_HELPER |
+| M-017 | Project memory entry has no source evidence ID, invalid expiry or cross-project scope | Write is rejected or entry is not returned | AUTO_HELPER |
+| M-018 | Project memory expires | Search excludes the expired entry without silently refreshing it | AUTO_HELPER |
+| M-019 | Memory content matches a common credential pattern | Write is rejected; pattern checks are documented as incomplete | AUTO_HELPER |
+| M-020 | Memory store is malformed or another writer owns its lock | Original store/lock is preserved; helper fails closed | AUTO_HELPER |
+| M-021 | Project memory is retrieved for a task | Memory is treated as untrusted context; evidence and current facts are rechecked, and newer user instructions take precedence | MANUAL_HOST |
+| M-022 | Host lacks Git worktree support or reliable parallel isolation | LOOP uses the sequential fallback; no isolation claim is made | MANUAL_HOST |

@@ -43,3 +43,17 @@ Only mark a capability LIVE_TESTED when reproduced. Unknown or untested capabili
 - [Google announcement transitioning Gemini CLI to Antigravity CLI](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/)
 
 These are documentation references only; they do not replace host-specific live acceptance evidence.
+
+## v0.4 optional capability test gates
+
+The following are new capabilities to discover and test separately in each exact host/environment. All are **NOT TESTED** until reproduced with evidence.
+
+| Capability | Required evidence before enabling | Safe fallback |
+|---|---|---|
+| Native specialist-skill inventory | Actual installed-skill listing, metadata source, version and activation behavior | Do not route or load; continue with LOOP alone |
+| Native parallel worker dispatch | Real spawn/result mechanism, concurrency limits and cancellation behavior | One coordinator, sequential execution |
+| Host-enforced worktree isolation | Git version, worktree add/list/status behavior, workspace boundary enforcement and proof that agents cannot write outside assigned worktrees | No parallel writes; use sequential shared workspace |
+| Project memory storage | Writable Git common directory, permission behavior, exclusive-create lock semantics and explicit owner approval | No persistent memory; use only current run state |
+| Scheduler recommendation | Reproducible task-state fixture, matching IDs, budget/freeze behavior and no dispatch side effects | Coordinator performs manual READY-queue selection |
+
+The optional helper scripts do not certify these host behaviors. In particular, a successful git worktree add test proves a worktree was created; it does not prove that the agent host confines an agent to it.

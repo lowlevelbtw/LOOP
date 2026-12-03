@@ -1,0 +1,131 @@
+{
+  "suite": "LOOP Orchestrator v0.4 helper tests",
+  "version": "0.4.0-dev",
+  "note": "These tests exercise optional helper utilities. They do not certify host-native skill discovery, worker isolation, process termination, or external actions.",
+  "scenarios": [
+    {
+      "id": "M-001",
+      "test_methods": [
+        "SchedulerTests.test_only_verified_dependencies_and_available_read_tasks_are_scheduled",
+        "SchedulerTests.test_active_resource_lock_blocks_conflicting_task"
+      ]
+    },
+    {
+      "id": "M-002",
+      "test_methods": [
+        "SchedulerTests.test_only_verified_dependencies_and_available_read_tasks_are_scheduled"
+      ]
+    },
+    {
+      "id": "M-003",
+      "test_methods": [
+        "SchedulerTests.test_sequential_default_dispatches_one_task"
+      ]
+    },
+    {
+      "id": "M-004",
+      "test_methods": [
+        "SchedulerTests.test_write_parallelism_requires_host_enforced_worktree_isolation"
+      ]
+    },
+    {
+      "id": "M-005",
+      "test_methods": [
+        "SchedulerTests.test_write_parallelism_requires_host_enforced_worktree_isolation"
+      ]
+    },
+    {
+      "id": "M-006",
+      "test_methods": [
+        "SchedulerTests.test_unknown_writer_freeze_blocks_writes"
+      ]
+    },
+    {
+      "id": "M-007",
+      "test_methods": [
+        "SchedulerTests.test_released_write_freeze_does_not_block_new_work"
+      ]
+    },
+    {
+      "id": "M-008",
+      "test_methods": [
+        "SchedulerTests.test_a0_task_cannot_claim_a_write_scope"
+      ]
+    },
+    {
+      "id": "M-009",
+      "test_methods": [
+        "SkillRoutingTests.test_routes_only_available_skills_and_explains_matches"
+      ]
+    },
+    {
+      "id": "M-010",
+      "test_methods": [
+        "SkillRoutingTests.test_routes_only_available_skills_and_explains_matches"
+      ]
+    },
+    {
+      "id": "M-011",
+      "test_methods": [
+        "WorktreeManagerTests.test_add_is_dry_run_by_default"
+      ]
+    },
+    {
+      "id": "M-012",
+      "test_methods": [
+        "WorktreeManagerTests.test_add_and_list_registered_worktree"
+      ]
+    },
+    {
+      "id": "M-013",
+      "test_methods": [
+        "WorktreeManagerTests.test_path_traversal_id_is_rejected"
+      ]
+    },
+    {
+      "id": "M-014",
+      "test_methods": [
+        "WorktreeManagerTests.test_dirty_worktree_cannot_be_removed",
+        "WorktreeManagerTests.test_existing_worktree_is_not_overwritten"
+      ]
+    },
+    {
+      "id": "M-015",
+      "test_methods": [
+        "WorktreeManagerTests.test_clean_worktree_remove_preserves_branch"
+      ]
+    },
+    {
+      "id": "M-016",
+      "test_methods": [
+        "ProjectMemoryTests.test_memory_requires_explicit_approval_and_non_sensitive_confirmation"
+      ]
+    },
+    {
+      "id": "M-017",
+      "test_methods": [
+        "ProjectMemoryTests.test_memory_expiry_must_be_future_and_within_one_year",
+        "ProjectMemoryTests.test_memory_is_project_scoped_and_evidence_linked"
+      ]
+    },
+    {
+      "id": "M-018",
+      "test_methods": [
+        "ProjectMemoryTests.test_expired_memory_is_not_returned"
+      ]
+    },
+    {
+      "id": "M-019",
+      "test_methods": [
+        "ProjectMemoryTests.test_secret_like_content_is_rejected"
+      ]
+    },
+    {
+      "id": "M-020",
+      "test_methods": [
+        "ProjectMemoryTests.test_malformed_store_is_preserved",
+        "ProjectMemoryTests.test_existing_memory_lock_is_not_overwritten_or_removed"
+      ]
+    }
+  ]
+}

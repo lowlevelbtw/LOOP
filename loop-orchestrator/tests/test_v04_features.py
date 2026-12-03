@@ -1,0 +1,209 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from scripts.orchestration_planner import recommend_skills, select_ready_tasks
+from scripts.project_memory import MemoryError, add_memory, search_memory, memory_path
+from scripts.worktree_manager import WorktreeError, add_worktree, inspect_worktrees, remove_worktree
+
+
+class SkillRoutingTests(unittest.TestCase):
+    def test_routes_only_available_skills_and_explains_matches(self):
+        task = {"title": "Fix Python test failures", "objective": "Debug failing unit tests", "acceptance_criteria": ["Python tests pass"]}
+        catalog = [
+            {"skill_id": "python-debug", "name": "Python Debugging", "available": True, "trigger_terms": ["python", "unit tests", "debug"]},
+            {"skill_id": "design", "name": "Visual Design", "available": True, "trigger_terms": ["branding", "layout"]},
+            {"skill_id": "not-installed", "name": "Unavailable", "available": False, "trigger_terms": ["python"]},
+        ]
+        result = recommend_skills(task, catalog)
+        self.assertEqual([item["skill_id"] for item in result], ["python-debug"])
+        self.assertEqual(result[0]["score"], 3)
+        self.assertFalse(result[0]["auto_load"])
+
+    def test_skill_ranking_is_deterministic(self):
+        task = {"title": "Python automation"}
+        catalog = [
+            {"skill_id": "b", "name": "B", "available": True, "trigger_terms": ["python"]},
+            {"skill_id": "a", "name": "A", "available": True, "trigger_terms": ["python"]},
+        ]
+        self.assertEqual([x["skill_id"] for x in recommend_skills(task, catalog)], ["a", "b"])
+
+
+class SchedulerTests(unittest.TestCase):
+    def state(self):
+        return {
+            "budget_profile": {"max_concurrent_read_workers": 3, "max_concurrent_write_workers": 1},
+            "write_freeze": None,
+            "workers": [],
+            "tasks": [
+                {"task_id": "T-dep", "status": "VERIFIED", "required_dependencies": [], "permission_class": "A0"},
+                {"task_id": "T-next", "status": "PLANNED", "required_dependencies": [], "permission_class": "A0"},
+                {"task_id": "T-blocked", "status": "READY", "required_dependencies": ["T-next"], "permission_class": "A0", "execution_mode": "parallel_eligible"},
+                {"task_id": "T-low", "status": "READY", "required_dependencies": ["T-dep"], "permission_class": "A0", "execution_mode": "parallel_eligible", "priority": "low"},
+                {"task_id": "T-high", "status": "READY", "required_dependencies": ["T-dep"], "permission_class": "A0", "execution_mode": "parallel_eligible", "priority": "high"},
+                {"task_id": "T-write", "status": "READY", "required_dependencies": ["T-dep"], "permission_class": "A1", "write_scope": ["src/**"], "execution_mode": "parallel_eligible"},
+            ],
+        }
+
+    def test_only_verified_dependencies_and_available_read_tasks_are_scheduled(self):
+        selected = select_ready_tasks(self.state(), host_parallelism=True, max_dispatch=3)
+        self.assertEqual(selected, ["T-high", "T-low"])
+
+    def test_write_parallelism_requires_host_enforced_worktree_isolation(self):
+        state = self.state()
+        state["budget_profile"]["max_concurrent_write_workers"] = 2
+        state["tasks"] = [state["tasks"][0], state["tasks"][-1], {"task_id": "T-write2", "status": "READY", "required_dependencies": ["T-dep"], "permission_class": "A1", "write_scope": ["docs/**"], "execution_mode": "parallel_eligible", "worktree_id": "wt-2"}]
+        state["tasks"][1]["worktree_id"] = "wt-1"
+        self.assertEqual(select_ready_tasks(state, host_parallelism=True), ["T-write"])
+        self.assertEqual(select_ready_tasks(state, host_parallelism=True, write_isolation_verified=True), ["T-write", "T-write2"])
+
+    def test_unknown_writer_freeze_blocks_writes(self):
+        state = self.state()
+        state["tasks"] = [state["tasks"][0], state["tasks"][-1]]
+        state["workers"] = [{"status": "UNKNOWN_WORKER_STATE", "permission_class": "A1", "write_scope": ["src/**"]}]
+        state["write_freeze"] = {"status": "ACTIVE", "scope": ["*"]}
+        self.assertEqual(select_ready_tasks(state, host_parallelism=True, write_isolation_verified=True), [])
+
+    def test_released_write_freeze_does_not_block_new_work(self):
+        state = self.state()
+        state["tasks"] = [state["tasks"][0], state["tasks"][-1]]
+        state["write_freeze"] = {"status": "RELEASED", "scope": ["src/**"]}
+        self.assertEqual(select_ready_tasks(state), ["T-write"])
+
+    def test_a0_task_cannot_claim_a_write_scope(self):
+        state = self.state()
+        state["tasks"] = [{"task_id": "T-bad", "status": "READY", "required_dependencies": [], "permission_class": "A0", "write_scope": ["src/**"]}]
+        with self.assertRaises(ValueError):
+            select_ready_tasks(state)
+
+    def test_active_resource_lock_blocks_conflicting_task(self):
+        state = self.state()
+        state["tasks"] = [state["tasks"][0], {"task_id": "T-write", "status": "READY", "required_dependencies": ["T-dep"], "permission_class": "A1", "write_scope": ["src/**"], "resource_locks": ["repo:src"], "execution_mode": "parallel_eligible"}]
+        state["workers"] = [{"status": "RUNNING", "permission_class": "A0", "resource_locks": ["repo:src"]}]
+        self.assertEqual(select_ready_tasks(state, host_parallelism=True), [])
+
+    def test_sequential_default_dispatches_one_task(self):
+        state = self.state()
+        self.assertEqual(select_ready_tasks(state), ["T-high"])
+
+
+class ProjectMemoryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        self.future = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_memory_requires_explicit_approval_and_non_sensitive_confirmation(self):
+        with self.assertRaises(MemoryError):
+            add_memory(self.root, "demo", "Uses Python", ["E-1"], self.future, user_approved=False, non_sensitive_confirmed=True)
+
+    def test_memory_expiry_must_be_future_and_within_one_year(self):
+        past = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+        with self.assertRaises(MemoryError):
+            add_memory(self.root, "demo", "Uses Python", ["E-1"], past, user_approved=True, non_sensitive_confirmed=True)
+        distant = (datetime.now(timezone.utc) + timedelta(days=400)).isoformat()
+        with self.assertRaises(MemoryError):
+            add_memory(self.root, "demo", "Uses Python", ["E-1"], distant, user_approved=True, non_sensitive_confirmed=True)
+
+    def test_memory_is_project_scoped_and_evidence_linked(self):
+        entry = add_memory(self.root, "demo", "Project uses Python 3.13", ["E-1", "E-2"], self.future, user_approved=True, non_sensitive_confirmed=True)
+        self.assertTrue(memory_path(self.root, "demo").is_file())
+        self.assertEqual(entry["source_evidence_ids"], ["E-1", "E-2"])
+        self.assertEqual(len(search_memory(self.root, "demo", "Python 3.13")), 1)
+        self.assertEqual(search_memory(self.root, "other-project"), [])
+
+    def test_expired_memory_is_not_returned(self):
+        entry = add_memory(self.root, "demo", "Use the documented fallback", ["E-3"], self.future, user_approved=True, non_sensitive_confirmed=True)
+        path = memory_path(self.root, "demo")
+        store = json.loads(path.read_text(encoding="utf-8"))
+        store["entries"][0]["expires_at"] = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+        path.write_text(json.dumps(store), encoding="utf-8")
+        self.assertEqual(search_memory(self.root, "demo"), [])
+
+    def test_secret_like_content_is_rejected(self):
+        with self.assertRaises(MemoryError):
+            add_memory(self.root, "demo", "api_key=abcdef1234567890", ["E-4"], self.future, user_approved=True, non_sensitive_confirmed=True)
+
+    def test_malformed_store_is_preserved(self):
+        path = memory_path(self.root, "demo")
+        path.parent.mkdir(parents=True)
+        path.write_text("{bad", encoding="utf-8")
+        with self.assertRaises(MemoryError):
+            add_memory(self.root, "demo", "safe fact", ["E-5"], self.future, user_approved=True, non_sensitive_confirmed=True)
+        self.assertEqual(path.read_text(encoding="utf-8"), "{bad")
+
+    def test_existing_memory_lock_is_not_overwritten_or_removed(self):
+        path = memory_path(self.root, "demo")
+        path.parent.mkdir(parents=True)
+        lock = path.with_suffix(".lock")
+        lock.write_text("another-owner", encoding="ascii")
+        with self.assertRaises(MemoryError):
+            add_memory(self.root, "demo", "safe fact", ["E-6"], self.future, user_approved=True, non_sensitive_confirmed=True)
+        self.assertEqual(lock.read_text(encoding="ascii"), "another-owner")
+
+
+class WorktreeManagerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name) / "repo"
+        self.root.mkdir()
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "config", "user.name", "LOOP Tests"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "config", "user.email", "loop-tests@example.invalid"], check=True)
+        (self.root / "README.md").write_text("fixture\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", "README.md"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "commit", "-qm", "initial"], check=True)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_add_is_dry_run_by_default(self):
+        result = add_worktree(self.root, "run-1", "task-1")
+        self.assertFalse(result["applied"])
+        self.assertFalse(Path(result["path"]).exists())
+
+    def test_add_and_list_registered_worktree(self):
+        result = add_worktree(self.root, "run-1", "task-1", apply=True)
+        self.assertTrue(result["applied"])
+        main_status = subprocess.run(["git", "-C", str(self.root), "status", "--porcelain"], text=True, capture_output=True, check=True)
+        self.assertEqual(main_status.stdout, "")
+        records = inspect_worktrees(self.root, "run-1")
+        self.assertEqual(len(records), 1)
+        self.assertTrue(records[0]["clean_including_ignored"])
+
+    def test_existing_worktree_is_not_overwritten(self):
+        add_worktree(self.root, "run-1", "task-1", apply=True)
+        with self.assertRaises(WorktreeError):
+            add_worktree(self.root, "run-1", "task-1", apply=True)
+
+    def test_dirty_worktree_cannot_be_removed(self):
+        result = add_worktree(self.root, "run-1", "task-1", apply=True)
+        (Path(result["path"]) / "untracked.txt").write_text("keep me", encoding="utf-8")
+        with self.assertRaises(WorktreeError):
+            remove_worktree(self.root, "run-1", "task-1", apply=True)
+        self.assertTrue((Path(result["path"]) / "untracked.txt").exists())
+
+    def test_clean_worktree_remove_preserves_branch(self):
+        result = add_worktree(self.root, "run-1", "task-1", apply=True)
+        removed = remove_worktree(self.root, "run-1", "task-1", apply=True)
+        self.assertTrue(removed["applied"])
+        branch = subprocess.run(["git", "-C", str(self.root), "show-ref", "--verify", "--quiet", "refs/heads/loop/run-1/task-1"], check=False)
+        self.assertEqual(branch.returncode, 0)
+        self.assertFalse(Path(result["path"]).exists())
+
+    def test_path_traversal_id_is_rejected(self):
+        with self.assertRaises(WorktreeError):
+            add_worktree(self.root, "../escape", "task-1")
+
+
+if __name__ == "__main__":
+    unittest.main()

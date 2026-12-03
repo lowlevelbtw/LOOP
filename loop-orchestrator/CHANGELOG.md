@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0-dev — orchestration capability layer (development)
+
+- Added a deterministic, side-effect-free READY-task scheduler with priority, dependency, concurrency-budget, resource-lock and write-freeze checks. It recommends task IDs; it does not dispatch workers or mutate canonical state.
+- Added transparent specialist-skill recommendations from a host-discovered catalog. Recommendations include matched terms and never auto-load or invoke a skill.
+- Added a conservative Git worktree helper with dry-run defaults, generated task branches, Git-common-directory storage, dirty/ignored-file refusal on removal, no force operations, and branch preservation.
+- Added opt-in project-scoped memory in the Git common directory with mandatory user approval, non-sensitive confirmation, source evidence IDs, expiry, atomic writes and exclusive-create locking. Memory is plaintext and not synced.
+- Added v0.4 development scope, capability reference, helper tests and acceptance mappings.
+- This is a development branch, not a release candidate. Host compatibility remains NOT RUN.
+
+
 ## 0.3.1 — public pre-release
 
 - Enforced append-only edit-journal resume checks, immutable edit baselines, legal edit-status transitions, and evidence-backed resolution of CONFLICT/UNKNOWN edits; VERIFIED and ROLLED_BACK edits are terminal.

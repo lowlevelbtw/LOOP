@@ -4,14 +4,28 @@ This directory is the installable `loop-orchestrator` Agent Skill. Its entry poi
 
 LOOP coordinates complex work through LOCATE → OPERATE → OBSERVE → PERFECT. It uses one coordinator, bounded task planning, optional host-native delegation, guarded workspace edits, persisted-state validation, evidence-based verification and finite stop rules.
 
+## What's new in v0.4 development
+
+The `orchestrator-v0.4-dev` branch adds an optional capability layer:
+
+- Deterministic READY-task selection with dependency, priority, concurrency, resource-lock and write-freeze checks.
+- Specialist-skill recommendations from a catalog of skills actually available in the host. Recommendations are not auto-loaded or invoked.
+- Conservative Git worktree management for task isolation. Mutations are dry-run by default; dirty worktrees cannot be removed by the helper.
+- Opt-in project-scoped memory with source evidence IDs, explicit approval and expiry. Memory is local plaintext under the Git common directory, not encrypted or synced.
+
+These are helpers and protocols, not a daemon, agent launcher, or host compatibility certification. See [`references/scheduling-routing-and-memory.md`](references/scheduling-routing-and-memory.md).
+
 ## Package contents
 
 - `SKILL.md` — portable entry point and non-negotiable invariants.
-- `references/` — execution model, state recovery, evidence, permissions and host behavior.
+- `references/` — execution model, state recovery, evidence, permissions, scheduling, routing, worktrees and memory.
 - `schemas/` — descriptive Draft 2020-12 state and task-result schemas.
 - `scripts/validate_state.py` — standard-library-only persisted-state validator.
-- `tests/` — unit tests, fixtures, acceptance catalogue and executable acceptance map.
-- `docs/` — candidate status, publication checklist and approved design baselines.
+- `scripts/orchestration_planner.py` — deterministic scheduler and skill-router recommendations; no dispatch side effects.
+- `scripts/worktree_manager.py` — conservative Git worktree helper; dry-run by default.
+- `scripts/project_memory.py` — opt-in project memory with evidence references and expiry.
+- `tests/` — unit tests, fixtures, acceptance catalogue and automated mappings.
+- `docs/` — candidate status, publication checklist, v0.4 development scope and approved design baselines.
 - `host-adapter-matrix.md` — documented host profiles and live-test status.
 
 ## Install
@@ -24,17 +38,19 @@ npx skills add lowlevelbtw/LOOP --skill loop-orchestrator
 
 Or copy this directory into the target host's skills folder. Host-specific locations and limitations are documented in [`host-adapter-matrix.md`](host-adapter-matrix.md).
 
-## Validate
+## Validate and run helpers
 
 Run from this directory:
 
 ```bash
 python scripts/validate_state.py path/to/state.json
-python scripts/validate_state.py path/to/current-state.json --previous-state path/to/previous-state.json
-python scripts/validate_state.py --kind task-result path/to/task-result.json
+python scripts/orchestration_planner.py schedule path/to/state.json
+python scripts/orchestration_planner.py route-skills path/to/task.json path/to/available-skills.json
+python scripts/worktree_manager.py list
+python scripts/project_memory.py search --project-id PROJECT-01 --query "relevant words"
 ```
 
-The validator checks persisted record structure and consistency. It does not prove that workers executed, external effects occurred, or processes stopped.
+The planner does not launch workers or alter run state. Worktree mutations and memory writes require explicit flags. Read the relevant reference before using these helpers.
 
 ## Test
 
@@ -44,13 +60,13 @@ python -m unittest discover -s tests -p 'test_*.py' -v
 python -m compileall -q scripts tests
 ```
 
-The runtime validator itself uses only Python's standard library. The development dependencies are for Draft 2020-12 schema-parity tests.
+The runtime validator and new orchestration helpers use only Python's standard library. Development dependencies are for Draft 2020-12 schema-parity tests.
 
 ## Status
 
-Version `0.3.1` is a public pre-release. The implementation candidate passed an independent Gemini re-audit and repository CI. Host compatibility tests remain NOT RUN; see [`docs/CANDIDATE_STATUS.md`](docs/CANDIDATE_STATUS.md).
+Version `0.4.0-dev` is under development on branch `orchestrator-v0.4-dev`. It is not a release candidate. The v0.3.1 public pre-release remains the stable public baseline until the v0.4 changes complete independent review and owner approval. Host compatibility tests remain NOT RUN.
 
-The validator is not a sandbox, process supervisor, transaction manager, or proof of external truth. Host permissions and execution capabilities remain authoritative.
+The validator is not a sandbox, process supervisor, transaction manager, or proof of external truth. The planner does not dispatch agents. Worktree isolation must be enforced by the host. Project memory is plaintext and opt-in.
 
 ## License
 
