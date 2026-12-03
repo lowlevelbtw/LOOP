@@ -18,6 +18,13 @@ ACTIVE_WORKER_STATES = {
     "SPAWN_REQUESTED", "RUNNING", "TIMED_OUT", "CANCEL_REQUESTED",
     "UNKNOWN_WORKER_STATE",
 }
+KNOWN_WORKER_STATES = ACTIVE_WORKER_STATES | {
+    "NOT_REQUESTED", "RESULT_RECEIVED", "SPAWN_REJECTED", "CANCELLED",
+}
+KNOWN_TASK_STATES = {
+    "PLANNED", "READY", "RUNNING", "AWAITING_VERIFICATION", "VERIFIED",
+    "STALE", "BLOCKED", "FAILED", "UNCERTAIN", "CANCELLED",
+}
 PRIORITY_ORDER = {"urgent": 0, "critical": 0, "high": 1, "normal": 2, "low": 3}
 
 
@@ -119,14 +126,21 @@ def select_ready_tasks(
     budgets = state.get("budget_profile", {})
     if not isinstance(tasks, list) or not isinstance(workers, list) or not isinstance(budgets, dict):
         raise ValueError("tasks, workers, and budget_profile have invalid types")
+    for index, worker in enumerate(workers):
+        if not isinstance(worker, dict):
+            raise ValueError(f"worker record at index {index} is not an object; refusing to ignore possible live work")
+        if worker.get("status") not in KNOWN_WORKER_STATES:
+            raise ValueError(f"worker record at index {index} has an unknown or missing status")
     if max_dispatch is not None and max_dispatch < 1:
         raise ValueError("max_dispatch must be positive")
 
     task_by_id: dict[str, dict[str, Any]] = {}
     order: dict[str, int] = {}
     for index, task in enumerate(tasks):
-        if not isinstance(task, dict) or not isinstance(task.get("task_id"), str):
-            raise ValueError("each task must be an object with a task_id")
+        if not isinstance(task, dict) or not isinstance(task.get("task_id"), str) or not task["task_id"].strip():
+            raise ValueError("each task must be an object with a non-empty task_id")
+        if task.get("status") not in KNOWN_TASK_STATES:
+            raise ValueError(f"task {task['task_id']} has an unknown or missing status")
         task_id = task["task_id"]
         if task_id in task_by_id:
             raise ValueError(f"duplicate task_id: {task_id}")
@@ -167,8 +181,8 @@ def select_ready_tasks(
         if task.get("status") != "READY":
             continue
         deps = task.get("required_dependencies", [])
-        if not isinstance(deps, list):
-            raise ValueError(f"required_dependencies must be an array: {task['task_id']}")
+        if not isinstance(deps, list) or any(not isinstance(dep, str) or not dep.strip() for dep in deps):
+            raise ValueError(f"required_dependencies must contain non-empty task IDs: {task['task_id']}")
         missing = [dep for dep in deps if dep not in status_by_id]
         if missing:
             raise ValueError(f"unknown dependencies for {task['task_id']}: {missing}")
@@ -197,8 +211,8 @@ def select_ready_tasks(
         write_scope = task.get("write_scope", [])
         if permission not in {"A0", "A1", "A2", "A3"}:
             raise ValueError(f"unsupported permission_class for {task_id}: {permission!r}")
-        if not isinstance(write_scope, list):
-            raise ValueError(f"write_scope must be an array: {task_id}")
+        if not isinstance(write_scope, list) or any(not isinstance(item, str) or not item.strip() for item in write_scope):
+            raise ValueError(f"write_scope must contain non-empty strings: {task_id}")
         if permission == "A0" and write_scope:
             raise ValueError(f"A0 task has a write_scope: {task_id}")
         is_write = bool(write_scope) or permission in {"A1", "A2", "A3"}

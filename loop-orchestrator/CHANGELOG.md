@@ -6,6 +6,9 @@
 - Added transparent specialist-skill recommendations from a host-discovered catalog. Recommendations include matched terms and never auto-load or invoke a skill.
 - Added a conservative Git worktree helper with dry-run defaults, generated task branches, Git-common-directory storage, dirty/ignored-file refusal on removal, no force operations, and branch preservation.
 - Added opt-in project-scoped memory in the Git common directory with mandatory user approval, non-sensitive confirmation, source evidence IDs, expiry, atomic writes and exclusive-create locking. Memory is plaintext and not synced.
+- Hardened scheduler input validation: malformed worker records and unknown task/worker states now fail closed instead of being silently ignored.
+- Hardened project-memory parsing against duplicate JSON keys/IDs, malformed entries, mismatched project scopes and inconsistent timestamps.
+- Rejected broken symlink parents in managed memory/worktree paths and added regression tests proving the helpers fail closed.
 - Added v0.4 development scope, capability reference, helper tests and acceptance mappings.
 - This is a development branch, not a release candidate. Host compatibility remains NOT RUN.
 

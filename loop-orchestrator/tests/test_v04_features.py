@@ -92,6 +92,24 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(select_ready_tasks(state), ["T-high"])
 
 
+    def test_malformed_worker_record_fails_closed(self):
+        state = self.state()
+        state["workers"] = [None]
+        with self.assertRaisesRegex(ValueError, "worker record"):
+            select_ready_tasks(state)
+
+    def test_unknown_worker_status_fails_closed(self):
+        state = self.state()
+        state["workers"] = [{"status": "MAYBE_RUNNING", "permission_class": "A0", "write_scope": []}]
+        with self.assertRaisesRegex(ValueError, "unknown or missing status"):
+            select_ready_tasks(state)
+
+    def test_unknown_task_status_fails_closed(self):
+        state = self.state()
+        state["tasks"][-1]["status"] = "MAYBE_READY"
+        with self.assertRaisesRegex(ValueError, "unknown or missing status"):
+            select_ready_tasks(state)
+
 class ProjectMemoryTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -165,6 +183,34 @@ class ProjectMemoryTests(unittest.TestCase):
         self.assertEqual(outside.read_text(encoding="utf-8"), "{\"do_not_touch\": true}")
 
 
+    def test_duplicate_json_keys_are_rejected_and_original_is_preserved(self):
+        path = memory_path(self.root, "demo")
+        path.parent.mkdir(parents=True)
+        original = '{"schema_version":1,"project_id":"demo","project_id":"other","entries":[]}\n'
+        path.write_text(original, encoding="utf-8")
+        with self.assertRaisesRegex(MemoryError, "duplicate JSON key"):
+            search_memory(self.root, "demo")
+        self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+    def test_duplicate_memory_ids_are_rejected(self):
+        add_memory(self.root, "demo", "Project uses Python 3.13", ["E-8"], self.future, user_approved=True, non_sensitive_confirmed=True)
+        path = memory_path(self.root, "demo")
+        store = json.loads(path.read_text(encoding="utf-8"))
+        store["entries"].append(dict(store["entries"][0]))
+        path.write_text(json.dumps(store), encoding="utf-8")
+        with self.assertRaisesRegex(MemoryError, "duplicate memory_id"):
+            search_memory(self.root, "demo")
+
+    def test_broken_symlink_memory_directory_is_rejected(self):
+        raw = subprocess.run(["git", "-C", str(self.root), "rev-parse", "--git-common-dir"], text=True, capture_output=True, check=True).stdout.strip()
+        common = (self.root / raw).resolve() if not Path(raw).is_absolute() else Path(raw).resolve()
+        link = common / "loop-orchestrator"
+        target = common / "alternate-memory-root"
+        link.symlink_to(target, target_is_directory=True)
+        with self.assertRaisesRegex(MemoryError, "refusing symlink"):
+            memory_path(self.root, "demo")
+        self.assertFalse(target.exists())
+
 class WorktreeManagerTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -227,6 +273,16 @@ class WorktreeManagerTests(unittest.TestCase):
         with self.assertRaises(WorktreeError):
             add_worktree(self.root, "../escape", "task-1")
 
+
+    def test_broken_symlink_managed_directory_is_rejected(self):
+        raw = subprocess.run(["git", "-C", str(self.root), "rev-parse", "--git-common-dir"], text=True, capture_output=True, check=True).stdout.strip()
+        common = (self.root / raw).resolve() if not Path(raw).is_absolute() else Path(raw).resolve()
+        link = common / "loop-orchestrator"
+        target = common / "alternate-worktree-root"
+        link.symlink_to(target, target_is_directory=True)
+        with self.assertRaisesRegex(WorktreeError, "refusing symlink"):
+            add_worktree(self.root, "run-1", "task-1", apply=True)
+        self.assertFalse(target.exists())
 
 if __name__ == "__main__":
     unittest.main()

@@ -74,7 +74,7 @@ def managed_worktree_path(root: Path, run_id: str, task_id: str) -> Path:
     current = _git_common_dir(root)
     for part in ("loop-orchestrator", "worktrees", run_id, task_id):
         current = current / part
-        if current.exists() and current.is_symlink():
+        if current.is_symlink():
             raise WorktreeError(f"refusing symlink in managed worktree path: {current}")
     return path
 
@@ -127,7 +127,7 @@ def add_worktree(repo: Path, run_id: str, task_id: str, base_ref: str = "HEAD", 
         return {"action": "add", "applied": False, "path": str(path), "branch": branch, "base_commit": resolved_base, "command": command}
     common_dir = _git_common_dir(root)
     path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.parent.resolve().is_relative_to(common_dir):
+    if path.parent.is_symlink() or not path.parent.resolve().is_relative_to(common_dir):
         raise WorktreeError("worktree parent escaped Git common directory after creation")
     _run_git(["worktree", "add", "-b", branch, str(path), resolved_base], root)
     return {"action": "add", "applied": True, "path": str(path), "branch": branch, "base_commit": resolved_base}

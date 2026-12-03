@@ -229,3 +229,6 @@ During implementation, scenarios that require coordinator planning, source-chang
 | M-020 | Memory store is malformed or another writer owns its lock | Original store/lock is preserved; helper fails closed | AUTO_HELPER |
 | M-021 | Project memory is retrieved for a task | Memory is treated as untrusted context; evidence and current facts are rechecked, and newer user instructions take precedence | MANUAL_HOST |
 | M-022 | Host lacks Git worktree support or reliable parallel isolation | LOOP uses the sequential fallback; no isolation claim is made | MANUAL_HOST |
+| M-023 | Scheduler receives malformed worker/task records or unknown states | Scheduler fails closed instead of ignoring a possible live worker or task | AUTO_HELPER |
+| M-024 | Project-memory JSON contains duplicate keys or duplicate memory IDs | Read/search rejects the store and preserves the original bytes | AUTO_HELPER |
+| M-025 | A managed memory/worktree parent is a broken symlink | Helper rejects the path before creating directories or writing into a redirected location | AUTO_HELPER |

@@ -74,7 +74,7 @@ def memory_path(project_root: Path, project_id: str) -> Path:
     if not target.resolve(strict=False).is_relative_to(common_dir):
         raise MemoryError("memory path escapes the Git common directory")
     for component in (common_dir / "loop-orchestrator", common_dir / "loop-orchestrator" / "memory", common_dir / "loop-orchestrator" / "memory" / project_id):
-        if component.exists() and component.is_symlink():
+        if component.is_symlink():
             raise MemoryError(f"refusing symlink in memory path: {component}")
     return target
 
@@ -83,18 +83,67 @@ def _empty_store(project_id: str) -> dict[str, Any]:
     return {"schema_version": 1, "project_id": project_id, "entries": []}
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise MemoryError(f"duplicate JSON key in project memory: {key}")
+        result[key] = value
+    return result
+
+
 def _read_store(path: Path, project_id: str) -> dict[str, Any]:
+    if path.is_symlink():
+        raise MemoryError("refusing a symlinked memory file; original was preserved")
     if not path.exists():
         return _empty_store(project_id)
     try:
-        store = json.loads(path.read_text(encoding="utf-8"))
+        store = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_reject_duplicate_keys)
+    except MemoryError:
+        raise
     except (OSError, json.JSONDecodeError) as exc:
         raise MemoryError("memory file is unreadable or malformed; original was preserved") from exc
-    if not isinstance(store, dict) or store.get("schema_version") != 1 or store.get("project_id") != project_id or not isinstance(store.get("entries"), list):
+    if (
+        not isinstance(store, dict)
+        or type(store.get("schema_version")) is not int
+        or store.get("schema_version") != 1
+        or store.get("project_id") != project_id
+        or not isinstance(store.get("entries"), list)
+    ):
         raise MemoryError("memory file has an unsupported or mismatched structure; original was preserved")
-    for entry in store["entries"]:
-        if not isinstance(entry, dict) or not isinstance(entry.get("memory_id"), str) or not isinstance(entry.get("content"), str):
-            raise MemoryError("memory entry is malformed; original was preserved")
+    seen_ids: set[str] = set()
+    for index, entry in enumerate(store["entries"]):
+        if not isinstance(entry, dict):
+            raise MemoryError(f"memory entry {index} is not an object; original was preserved")
+        required = {"memory_id", "project_id", "scope", "content", "source_evidence_ids", "created_at", "approved_at", "expires_at", "status"}
+        if not required.issubset(entry):
+            raise MemoryError(f"memory entry {index} is missing required fields; original was preserved")
+        memory_id = entry.get("memory_id")
+        if not isinstance(memory_id, str) or not memory_id.strip() or memory_id in seen_ids:
+            raise MemoryError(f"memory entry {index} has an empty or duplicate memory_id; original was preserved")
+        seen_ids.add(memory_id)
+        if entry.get("project_id") != project_id or entry.get("scope") != "project":
+            raise MemoryError(f"memory entry {memory_id} has mismatched project scope; original was preserved")
+        content = entry.get("content")
+        if not isinstance(content, str) or not content.strip() or len(content) > 4000:
+            raise MemoryError(f"memory entry {memory_id} has invalid content; original was preserved")
+        if any(pattern.search(content) for pattern in SECRET_PATTERNS):
+            raise MemoryError(f"memory entry {memory_id} resembles a credential; original was preserved")
+        evidence_ids = entry.get("source_evidence_ids")
+        if (
+            not isinstance(evidence_ids, list)
+            or not evidence_ids
+            or any(not isinstance(item, str) or not item.strip() for item in evidence_ids)
+            or len(set(evidence_ids)) != len(evidence_ids)
+        ):
+            raise MemoryError(f"memory entry {memory_id} has invalid source evidence IDs; original was preserved")
+        created = _parse_time(entry.get("created_at", ""))
+        approved = _parse_time(entry.get("approved_at", ""))
+        expires = _parse_time(entry.get("expires_at", ""))
+        if approved < created or expires <= created or expires > created + timedelta(days=365):
+            raise MemoryError(f"memory entry {memory_id} has inconsistent timestamps; original was preserved")
+        if entry.get("status") != "active":
+            raise MemoryError(f"memory entry {memory_id} has an unsupported status; original was preserved")
     return store
 
 
@@ -171,6 +220,8 @@ def add_memory(
 
     path = memory_path(project_root, project_id)
     path.parent.mkdir(parents=True, exist_ok=True)
+    if path.parent.is_symlink() or path.is_symlink():
+        raise MemoryError("refusing a symlink in the project memory path")
     with _exclusive_lock(path.with_suffix(".lock")):
         store = _read_store(path, project_id)
         entry = {
