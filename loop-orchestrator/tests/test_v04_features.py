@@ -154,6 +154,16 @@ class ProjectMemoryTests(unittest.TestCase):
             add_memory(self.root, "demo", "safe fact", ["E-6"], self.future, user_approved=True, non_sensitive_confirmed=True)
         self.assertEqual(lock.read_text(encoding="ascii"), "another-owner")
 
+    def test_symlinked_memory_file_is_rejected(self):
+        path = memory_path(self.root, "demo")
+        path.parent.mkdir(parents=True)
+        outside = self.root.parent / "outside-memory.json"
+        outside.write_text("{\"do_not_touch\": true}", encoding="utf-8")
+        path.symlink_to(outside)
+        with self.assertRaises(MemoryError):
+            add_memory(self.root, "demo", "safe fact", ["E-7"], self.future, user_approved=True, non_sensitive_confirmed=True)
+        self.assertEqual(outside.read_text(encoding="utf-8"), "{\"do_not_touch\": true}")
+
 
 class WorktreeManagerTests(unittest.TestCase):
     def setUp(self):

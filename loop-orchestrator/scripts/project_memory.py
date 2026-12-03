@@ -69,6 +69,8 @@ def memory_path(project_root: Path, project_id: str) -> Path:
     if not common_dir.is_dir():
         raise MemoryError("Git common directory does not exist")
     target = common_dir / "loop-orchestrator" / "memory" / project_id / "entries.json"
+    if target.is_symlink():
+        raise MemoryError("refusing a symlinked memory file")
     if not target.resolve(strict=False).is_relative_to(common_dir):
         raise MemoryError("memory path escapes the Git common directory")
     for component in (common_dir / "loop-orchestrator", common_dir / "loop-orchestrator" / "memory", common_dir / "loop-orchestrator" / "memory" / project_id):
