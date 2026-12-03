@@ -147,7 +147,10 @@ class ProjectMemoryTests(unittest.TestCase):
         entry = add_memory(self.root, "demo", "Use the documented fallback", ["E-3"], self.future, user_approved=True, non_sensitive_confirmed=True)
         path = memory_path(self.root, "demo")
         store = json.loads(path.read_text(encoding="utf-8"))
-        store["entries"][0]["expires_at"] = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+        now = datetime.now(timezone.utc)
+        store["entries"][0]["created_at"] = (now - timedelta(days=30)).isoformat()
+        store["entries"][0]["approved_at"] = (now - timedelta(days=30)).isoformat()
+        store["entries"][0]["expires_at"] = (now - timedelta(days=1)).isoformat()
         path.write_text(json.dumps(store), encoding="utf-8")
         self.assertEqual(search_memory(self.root, "demo"), [])
 
