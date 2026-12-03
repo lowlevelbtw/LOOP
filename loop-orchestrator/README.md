@@ -15,6 +15,34 @@ The `orchestrator-v0.4-dev` branch adds an optional capability layer:
 
 These are helpers and protocols, not a daemon, agent launcher, or host compatibility certification. See [`references/scheduling-routing-and-memory.md`](references/scheduling-routing-and-memory.md).
 
+### How the v0.4 layer fits together
+
+```mermaid
+flowchart TD
+    U[User objective] --> C[Single LOOP coordinator]
+    C --> P[Task plan and persisted run state]
+    P --> S[Deterministic READY-task selector]
+    I[Discovered installed-skill inventory] --> R[Transparent skill recommendations]
+    S --> C
+    R --> C
+    C --> H{Host can actually delegate?}
+    H -->|No| Q[Sequential coordinator execution]
+    H -->|Yes| W[Host-native workers]
+    T[Optional Git worktree helper] --> W
+    W --> O[Worker results and saved artifacts]
+    Q --> O
+    O --> V[OBSERVE: re-open and verify evidence]
+    M[Opt-in project memory] --> C
+    V --> D{Required criteria pass?}
+    D -->|No, safe correction| F[PERFECT: focused correction]
+    F --> V
+    D -->|Yes| X[Evidence-backed completion report]
+    D -->|Blocked or uncertain| B[Report blocker or uncertainty]
+    V --> P
+```
+
+The selector only recommends which READY tasks may be dispatched. The coordinator still invokes real host tools, records receipts and owns state changes. Skill routing only suggests skills from an inventory the host actually exposes. Worktrees provide separate Git working directories, but the host must enforce that a worker stays inside its assigned workspace. Project memory is local, opt-in and separate from run state.
+
 ## Package contents
 
 - `SKILL.md` — portable entry point and non-negotiable invariants.
