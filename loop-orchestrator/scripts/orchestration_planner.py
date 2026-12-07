@@ -42,8 +42,8 @@ def recommend_skills(
     """Return transparent keyword matches; never auto-load or execute a skill."""
     if not isinstance(task, dict) or not isinstance(catalog, list):
         raise ValueError("task must be an object and catalog must be an array")
-    if max_results < 1 or min_matches < 1:
-        raise ValueError("max_results and min_matches must be positive")
+    if type(max_results) is not int or type(min_matches) is not int or max_results < 1 or min_matches < 1:
+        raise ValueError("max_results and min_matches must be positive integers")
 
     task_text_parts = [task.get("title", ""), task.get("objective", "")]
     criteria = task.get("acceptance_criteria", [])
@@ -89,7 +89,8 @@ def recommend_skills(
 
 
 def _is_active_worker(worker: dict[str, Any]) -> bool:
-    return worker.get("status") in ACTIVE_WORKER_STATES
+    status = worker.get("status")
+    return isinstance(status, str) and status in ACTIVE_WORKER_STATES
 
 
 def _is_write_capable(record: dict[str, Any]) -> bool:
@@ -121,6 +122,10 @@ def select_ready_tasks(
     """
     if not isinstance(state, dict):
         raise ValueError("state must be an object")
+    if type(host_parallelism) is not bool or type(write_isolation_verified) is not bool:
+        raise ValueError("host_parallelism and write_isolation_verified must be booleans")
+    if max_dispatch is not None and (type(max_dispatch) is not int or max_dispatch < 1):
+        raise ValueError("max_dispatch must be a positive integer")
     tasks = state.get("tasks", [])
     workers = state.get("workers", [])
     budgets = state.get("budget_profile", {})
@@ -129,17 +134,16 @@ def select_ready_tasks(
     for index, worker in enumerate(workers):
         if not isinstance(worker, dict):
             raise ValueError(f"worker record at index {index} is not an object; refusing to ignore possible live work")
-        if worker.get("status") not in KNOWN_WORKER_STATES:
+        worker_status = worker.get("status")
+        if not isinstance(worker_status, str) or worker_status not in KNOWN_WORKER_STATES:
             raise ValueError(f"worker record at index {index} has an unknown or missing status")
-    if max_dispatch is not None and max_dispatch < 1:
-        raise ValueError("max_dispatch must be positive")
-
     task_by_id: dict[str, dict[str, Any]] = {}
     order: dict[str, int] = {}
     for index, task in enumerate(tasks):
         if not isinstance(task, dict) or not isinstance(task.get("task_id"), str) or not task["task_id"].strip():
             raise ValueError("each task must be an object with a non-empty task_id")
-        if task.get("status") not in KNOWN_TASK_STATES:
+        task_status = task.get("status")
+        if not isinstance(task_status, str) or task_status not in KNOWN_TASK_STATES:
             raise ValueError(f"task {task['task_id']} has an unknown or missing status")
         task_id = task["task_id"]
         if task_id in task_by_id:
@@ -199,9 +203,12 @@ def select_ready_tasks(
     selected_read = 0
     selected_write = 0
     locked = set().union(*(_resource_locks(worker) for worker in active)) if active else set()
-    active_worktree_ids = {
-        worker.get("worktree_id") for worker in active_write if isinstance(worker.get("worktree_id"), str)
-    }
+    active_worktree_values = [
+        worker.get("worktree_id") for worker in active_write
+        if isinstance(worker.get("worktree_id"), str) and worker.get("worktree_id")
+    ]
+    active_worktree_ids = set(active_worktree_values)
+    active_worktree_collision = len(active_worktree_values) != len(active_worktree_ids)
 
     for task in ready:
         if len(selected) >= slots:
@@ -209,7 +216,7 @@ def select_ready_tasks(
         task_id = task["task_id"]
         permission = task.get("permission_class", "A1")
         write_scope = task.get("write_scope", [])
-        if permission not in {"A0", "A1", "A2", "A3"}:
+        if not isinstance(permission, str) or permission not in {"A0", "A1", "A2", "A3"}:
             raise ValueError(f"unsupported permission_class for {task_id}: {permission!r}")
         if not isinstance(write_scope, list) or any(not isinstance(item, str) or not item.strip() for item in write_scope):
             raise ValueError(f"write_scope must contain non-empty strings: {task_id}")
@@ -217,12 +224,16 @@ def select_ready_tasks(
             raise ValueError(f"A0 task has a write_scope: {task_id}")
         is_write = bool(write_scope) or permission in {"A1", "A2", "A3"}
         mode = task.get("execution_mode", "sequential")
-        if mode not in {"sequential", "parallel_eligible"}:
+        if not isinstance(mode, str) or mode not in {"sequential", "parallel_eligible"}:
             raise ValueError(f"unsupported execution_mode for {task_id}: {mode!r}")
+        if permission in {"A2", "A3"} and mode != "sequential":
+            raise ValueError(f"consequential task {task_id} must use sequential execution")
         locks = _resource_locks(task)
         if locked.intersection(locks):
             continue
         if mode == "sequential" and (active or selected):
+            continue
+        if permission in {"A2", "A3"} and (active or selected):
             continue
         if not host_parallelism and (active or selected):
             continue
@@ -238,6 +249,8 @@ def select_ready_tasks(
                 if active or selected:
                     continue
             else:
+                if active_worktree_collision:
+                    continue
                 if any(not isinstance(worker.get("worktree_id"), str) or not worker.get("worktree_id") for worker in active_write):
                     continue
                 worktree_id = task.get("worktree_id")
@@ -255,6 +268,8 @@ def select_ready_tasks(
 
         selected.append(task)
         locked.update(locks)
+        if mode == "sequential" or permission in {"A2", "A3"}:
+            break
 
     return [task["task_id"] for task in selected]
 

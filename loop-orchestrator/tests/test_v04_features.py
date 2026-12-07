@@ -34,6 +34,14 @@ class SkillRoutingTests(unittest.TestCase):
         self.assertEqual([x["skill_id"] for x in recommend_skills(task, catalog)], ["a", "b"])
 
 
+    def test_skill_router_requires_integer_limits(self):
+        task = {"title": "Python tests"}
+        catalog = [{"skill_id": "test", "name": "Testing", "available": True, "trigger_terms": ["python"]}]
+        with self.assertRaisesRegex(ValueError, "positive integers"):
+            recommend_skills(task, catalog, max_results=1.5)
+        with self.assertRaisesRegex(ValueError, "positive integers"):
+            recommend_skills(task, catalog, min_matches=True)
+
 class SchedulerTests(unittest.TestCase):
     def state(self):
         return {
@@ -108,6 +116,72 @@ class SchedulerTests(unittest.TestCase):
         state = self.state()
         state["tasks"][-1]["status"] = "MAYBE_READY"
         with self.assertRaisesRegex(ValueError, "unknown or missing status"):
+            select_ready_tasks(state)
+
+    def test_sequential_task_stops_the_dispatch_batch(self):
+        state = self.state()
+        state["budget_profile"] = {"max_concurrent_read_workers": 3, "max_concurrent_write_workers": 0}
+        state["tasks"] = [
+            {"task_id": "T-first", "status": "READY", "required_dependencies": [], "permission_class": "A0", "execution_mode": "sequential"},
+            {"task_id": "T-next", "status": "READY", "required_dependencies": [], "permission_class": "A0", "execution_mode": "parallel_eligible"},
+        ]
+        self.assertEqual(select_ready_tasks(state, host_parallelism=True), ["T-first"])
+
+    def test_consequential_actions_cannot_be_parallel_eligible(self):
+        state = self.state()
+        state["tasks"] = [{
+            "task_id": "T-publish", "status": "READY", "required_dependencies": [],
+            "permission_class": "A2", "write_scope": ["release"], "execution_mode": "parallel_eligible",
+        }]
+        with self.assertRaisesRegex(ValueError, "must use sequential"):
+            select_ready_tasks(state, host_parallelism=True, write_isolation_verified=True)
+
+    def test_consequential_action_waits_for_any_active_worker(self):
+        state = self.state()
+        state["tasks"] = [{
+            "task_id": "T-publish", "status": "READY", "required_dependencies": [],
+            "permission_class": "A2", "write_scope": ["release"], "execution_mode": "sequential",
+        }]
+        state["workers"] = [{"status": "RUNNING", "permission_class": "A0", "write_scope": []}]
+        self.assertEqual(select_ready_tasks(state, host_parallelism=True), [])
+
+    def test_duplicate_active_worktree_ids_block_new_writes(self):
+        state = self.state()
+        state["budget_profile"] = {"max_concurrent_read_workers": 0, "max_concurrent_write_workers": 3}
+        state["workers"] = [
+            {"status": "RUNNING", "permission_class": "A1", "write_scope": ["src/**"], "worktree_id": "shared"},
+            {"status": "RUNNING", "permission_class": "A1", "write_scope": ["docs/**"], "worktree_id": "shared"},
+        ]
+        state["tasks"] = [{
+            "task_id": "T-new", "status": "READY", "required_dependencies": [],
+            "permission_class": "A1", "write_scope": ["tests/**"],
+            "execution_mode": "parallel_eligible", "worktree_id": "new-worktree",
+        }]
+        self.assertEqual(select_ready_tasks(state, host_parallelism=True, write_isolation_verified=True), [])
+
+    def test_scheduler_rejects_non_boolean_host_capabilities_and_non_integer_limits(self):
+        state = self.state()
+        with self.assertRaisesRegex(ValueError, "must be booleans"):
+            select_ready_tasks(state, host_parallelism=1)
+        with self.assertRaisesRegex(ValueError, "must be booleans"):
+            select_ready_tasks(state, write_isolation_verified=1)
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            select_ready_tasks(state, max_dispatch=1.5)
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            select_ready_tasks(state, max_dispatch=True)
+
+    def test_unhashable_state_values_return_value_errors(self):
+        state = self.state()
+        state["workers"] = [{"status": []}]
+        with self.assertRaisesRegex(ValueError, "unknown or missing status"):
+            select_ready_tasks(state)
+        state = self.state()
+        state["tasks"][-1]["permission_class"] = []
+        with self.assertRaisesRegex(ValueError, "unsupported permission_class"):
+            select_ready_tasks(state)
+        state = self.state()
+        state["tasks"][-1]["execution_mode"] = []
+        with self.assertRaisesRegex(ValueError, "unsupported execution_mode"):
             select_ready_tasks(state)
 
 class ProjectMemoryTests(unittest.TestCase):
