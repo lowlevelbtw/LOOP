@@ -292,7 +292,6 @@ def remove_memory(
 
 
 def main(argv: list[str] | None = None) -> int:
-def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     add = sub.add_parser("add")
