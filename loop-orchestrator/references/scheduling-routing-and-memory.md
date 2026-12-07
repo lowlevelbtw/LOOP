@@ -44,9 +44,9 @@ The helper rejects symlinks, including broken symlinks, in its managed path and 
 
 - `add`: create a new branch `loop/<run-id>/<task-id>` from a named base commit/ref.
 - `list`: inspect registered managed worktrees.
-- `remove`: remove a registered managed worktree only when it has no tracked, untracked or ignored changes.
+- `remove`: remove a registered managed worktree only when it is on the exact `loop/<run-id>/<task-id>` branch and has no tracked, untracked or ignored changes.
 
-All mutations are dry-run by default. `--apply` is required to create or remove a worktree. It does not force operations, delete branches, merge work, prune registrations or overwrite existing paths. A refused removal leaves the worktree and branch in place for manual reconciliation.
+All mutations are dry-run by default. `--apply` is required to create or remove a worktree. It refuses to remove a worktree whose registered branch does not match the requested run/task identity. It does not force operations, delete branches, merge work, prune registrations or overwrite existing paths. A refused removal leaves the worktree and branch in place for manual reconciliation.
 
 The coordinator must record worktree path, branch, base commit, task owner, creation result, isolation evidence and final disposition. Worktree creation does not itself prove process isolation: the host must prevent another worker from writing outside its assigned worktree. Before integration, inspect each worktree diff, re-read outputs, run task checks and verify the base commit has not changed unexpectedly. Only the coordinator integrates accepted changes. Never merge automatically merely because a worker reported completion.
 

@@ -236,3 +236,4 @@ During implementation, scenarios that require coordinator planning, source-chang
 | M-027 | Scheduler receives unhashable state fields, non-boolean host claims or non-integer limits | Scheduler returns a controlled validation error without traceback | AUTO_HELPER |
 | M-028 | Project memory contains invalid UTF-8 or future timestamps | Read rejects the store and preserves the original bytes | AUTO_HELPER |
 | M-029 | User explicitly removes one memory entry by ID | Only the selected entry is removed after approval; other entries remain | AUTO_HELPER |
+| M-030 | A registered but unrelated Git branch occupies the expected managed worktree path | Removal is refused unless the registered branch exactly matches the LOOP run/task branch | AUTO_HELPER |

@@ -378,6 +378,26 @@ class WorktreeManagerTests(unittest.TestCase):
         self.assertEqual(branch.returncode, 0)
         self.assertFalse(Path(result["path"]).exists())
 
+    def test_remove_refuses_unexpected_branch_at_managed_path(self):
+        common = Path(subprocess.run(
+            ["git", "-C", str(self.root), "rev-parse", "--git-common-dir"],
+            text=True, capture_output=True, check=True,
+        ).stdout.strip())
+        if not common.is_absolute():
+            common = (self.root / common).resolve()
+        path = common / "loop-orchestrator" / "worktrees" / "run-1" / "task-1"
+        path.parent.mkdir(parents=True)
+        subprocess.run(
+            ["git", "-C", str(self.root), "worktree", "add", "-b", "unrelated/branch", str(path), "HEAD"],
+            text=True, capture_output=True, check=True,
+        )
+        with self.assertRaisesRegex(WorktreeError, "unexpected branch"):
+            remove_worktree(self.root, "run-1", "task-1", apply=True)
+        self.assertTrue(path.exists())
+        records = inspect_worktrees(self.root, "run-1")
+        self.assertEqual(records[0]["branch"], "unrelated/branch")
+
+
     def test_ignored_files_prevent_worktree_removal(self):
         result = add_worktree(self.root, "run-1", "task-ignored", apply=True)
         ignored = Path(result["path"]) / "private.cache"

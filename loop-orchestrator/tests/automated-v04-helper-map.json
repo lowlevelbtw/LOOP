@@ -182,6 +182,12 @@
         "ProjectMemoryTests.test_memory_removal_deletes_only_the_selected_entry",
         "ProjectMemoryTests.test_removing_unknown_memory_id_is_a_noop"
       ]
+    },
+    {
+      "id": "M-030",
+      "test_methods": [
+        "WorktreeManagerTests.test_remove_refuses_unexpected_branch_at_managed_path"
+      ]
     }
   ]
 }

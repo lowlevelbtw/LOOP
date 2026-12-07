@@ -157,9 +157,16 @@ def remove_worktree(repo: Path, run_id: str, task_id: str, *, apply: bool = Fals
     managed_base = (_git_common_dir(root) / "loop-orchestrator" / "worktrees").resolve()
     if path == root or not path.is_relative_to(managed_base):
         raise WorktreeError("refusing to remove a path outside the managed worktree directory")
-    registered = {record["path"] for record in _list_worktrees(root)}
-    if str(path) not in registered:
+    registered = {record["path"]: record for record in _list_worktrees(root)}
+    record = registered.get(str(path))
+    if record is None:
         raise WorktreeError("target is not a registered Git worktree")
+    expected_branch = f"loop/{_validate_id(run_id, 'run_id')}/{_validate_id(task_id, 'task_id')}"
+    if record.get("branch") != expected_branch:
+        raise WorktreeError(
+            f"refusing to remove worktree on unexpected branch: "
+            f"{record.get('branch')!r}; expected {expected_branch!r}"
+        )
     status = _run_git(["status", "--porcelain", "--untracked-files=all", "--ignored"], path)
     if status.stdout:
         raise WorktreeError("worktree is not clean (including ignored files); preserve it and reconcile manually")
