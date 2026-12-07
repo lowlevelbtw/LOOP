@@ -176,10 +176,12 @@ class SchedulerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown or missing status"):
             select_ready_tasks(state)
         state = self.state()
+        state["tasks"] = [state["tasks"][0], state["tasks"][-1]]
         state["tasks"][-1]["permission_class"] = []
         with self.assertRaisesRegex(ValueError, "unsupported permission_class"):
             select_ready_tasks(state)
         state = self.state()
+        state["tasks"] = [state["tasks"][0], state["tasks"][-1]]
         state["tasks"][-1]["execution_mode"] = []
         with self.assertRaisesRegex(ValueError, "unsupported execution_mode"):
             select_ready_tasks(state)
