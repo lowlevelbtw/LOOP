@@ -11,7 +11,7 @@ The `orchestrator-v0.4-dev` branch adds an optional capability layer:
 - Deterministic READY-task selection with dependency, priority, concurrency, resource-lock and write-freeze checks.
 - Specialist-skill recommendations from a catalog of skills actually available in the host. Recommendations are not auto-loaded or invoked.
 - Conservative Git worktree management for task isolation. Mutations are dry-run by default; dirty worktrees cannot be removed by the helper.
-- Opt-in project-scoped memory with source evidence IDs, explicit approval and expiry. Memory is local plaintext under the Git common directory, not encrypted or synced.
+- Opt-in project-scoped memory with source evidence IDs, explicit approval, expiry and an explicit per-entry removal command. Memory is local plaintext under the Git common directory, not encrypted or synced.
 
 These are helpers and protocols, not a daemon, agent launcher, or host compatibility certification. See [`references/scheduling-routing-and-memory.md`](references/scheduling-routing-and-memory.md).
 
@@ -76,6 +76,7 @@ python scripts/orchestration_planner.py schedule path/to/state.json
 python scripts/orchestration_planner.py route-skills path/to/task.json path/to/available-skills.json
 python scripts/worktree_manager.py list
 python scripts/project_memory.py search --project-id PROJECT-01 --query "relevant words"
+python scripts/project_memory.py remove --project-id PROJECT-01 --memory-id mem-<entry-id> --user-approved
 ```
 
 The planner does not launch workers or alter run state. Worktree mutations and memory writes require explicit flags. Read the relevant reference before using these helpers.
