@@ -101,7 +101,7 @@ def _read_store(path: Path, project_id: str) -> dict[str, Any]:
         store = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_reject_duplicate_keys)
     except MemoryError:
         raise
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise MemoryError("memory file is unreadable or malformed; original was preserved") from exc
     if (
         not isinstance(store, dict)
@@ -140,7 +140,8 @@ def _read_store(path: Path, project_id: str) -> dict[str, Any]:
         created = _parse_time(entry.get("created_at", ""))
         approved = _parse_time(entry.get("approved_at", ""))
         expires = _parse_time(entry.get("expires_at", ""))
-        if approved < created or expires <= created or expires > created + timedelta(days=365):
+        now = _now()
+        if created > now or approved > now or approved < created or expires <= created or expires > created + timedelta(days=365):
             raise MemoryError(f"memory entry {memory_id} has inconsistent timestamps; original was preserved")
         if entry.get("status") != "active":
             raise MemoryError(f"memory entry {memory_id} has an unsupported status; original was preserved")
@@ -262,6 +263,35 @@ def search_memory(project_root: Path, project_id: str, query: str = "") -> list[
     return results
 
 
+def remove_memory(
+    project_root: Path,
+    project_id: str,
+    memory_id: str,
+    *,
+    user_approved: bool,
+) -> dict[str, Any]:
+    """Remove one project-memory entry only after explicit user approval."""
+    project_id = _validate_id(project_id)
+    if not isinstance(memory_id, str) or not ID_RE.fullmatch(memory_id):
+        raise MemoryError("memory_id must be a non-empty safe identifier")
+    if not user_approved:
+        raise MemoryError("removing project memory requires --user-approved")
+
+    path = memory_path(project_root, project_id)
+    if not path.exists():
+        return {"removed": False, "memory_id": memory_id, "path": str(path)}
+
+    with _exclusive_lock(path.with_suffix(".lock")):
+        store = _read_store(path, project_id)
+        remaining = [entry for entry in store["entries"] if entry.get("memory_id") != memory_id]
+        if len(remaining) == len(store["entries"]):
+            return {"removed": False, "memory_id": memory_id, "path": str(path)}
+        store["entries"] = remaining
+        _write_store(path, store)
+    return {"removed": True, "memory_id": memory_id, "path": str(path)}
+
+
+def main(argv: list[str] | None = None) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -277,6 +307,11 @@ def main(argv: list[str] | None = None) -> int:
     search.add_argument("--project-root", type=Path, default=Path.cwd())
     search.add_argument("--project-id", required=True)
     search.add_argument("--query", default="")
+    remove = sub.add_parser("remove")
+    remove.add_argument("--project-root", type=Path, default=Path.cwd())
+    remove.add_argument("--project-id", required=True)
+    remove.add_argument("--memory-id", required=True)
+    remove.add_argument("--user-approved", action="store_true")
     args = parser.parse_args(argv)
     try:
         if args.command == "add":
@@ -285,8 +320,13 @@ def main(argv: list[str] | None = None) -> int:
                 user_approved=args.user_approved, non_sensitive_confirmed=args.non_sensitive_confirmed,
             )
             print(json.dumps(result, indent=2))
-        else:
+        elif args.command == "search":
             print(json.dumps({"entries": search_memory(args.project_root, args.project_id, args.query)}, indent=2))
+        else:
+            print(json.dumps(remove_memory(
+                args.project_root, args.project_id, args.memory_id,
+                user_approved=args.user_approved,
+            ), indent=2))
         return 0
     except (OSError, MemoryError) as exc:
         print(f"error: {exc}", file=sys.stderr)

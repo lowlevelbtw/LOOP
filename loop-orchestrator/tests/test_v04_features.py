@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from scripts.orchestration_planner import recommend_skills, select_ready_tasks
-from scripts.project_memory import MemoryError, add_memory, search_memory, memory_path
+from scripts.project_memory import MemoryError, add_memory, remove_memory, search_memory, memory_path
 from scripts.worktree_manager import WorktreeError, add_worktree, inspect_worktrees, remove_worktree
 
 
@@ -289,6 +289,44 @@ class ProjectMemoryTests(unittest.TestCase):
         with self.assertRaisesRegex(MemoryError, "refusing symlink"):
             memory_path(self.root, "demo")
         self.assertFalse(target.exists())
+
+    def test_invalid_utf8_memory_is_rejected_and_preserved(self):
+        path = memory_path(self.root, "demo")
+        path.parent.mkdir(parents=True)
+        original = bytes([255, 254, 128])
+        path.write_bytes(original)
+        with self.assertRaisesRegex(MemoryError, "unreadable or malformed"):
+            search_memory(self.root, "demo")
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_future_created_and_approved_timestamps_are_rejected(self):
+        add_memory(self.root, "demo", "Project uses Python 3.13", ["E-9"], self.future, user_approved=True, non_sensitive_confirmed=True)
+        path = memory_path(self.root, "demo")
+        store = json.loads(path.read_text(encoding="utf-8"))
+        future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+        store["entries"][0]["created_at"] = future
+        store["entries"][0]["approved_at"] = future
+        path.write_text(json.dumps(store), encoding="utf-8")
+        with self.assertRaisesRegex(MemoryError, "inconsistent timestamps"):
+            search_memory(self.root, "demo")
+
+    def test_memory_removal_requires_approval(self):
+        entry = add_memory(self.root, "demo", "Project uses Python 3.13", ["E-10"], self.future, user_approved=True, non_sensitive_confirmed=True)
+        with self.assertRaisesRegex(MemoryError, "requires --user-approved"):
+            remove_memory(self.root, "demo", entry["memory_id"], user_approved=False)
+
+    def test_memory_removal_deletes_only_the_selected_entry(self):
+        first = add_memory(self.root, "demo", "Project uses Python 3.13", ["E-11"], self.future, user_approved=True, non_sensitive_confirmed=True)
+        second = add_memory(self.root, "demo", "Tests run on Linux", ["E-12"], self.future, user_approved=True, non_sensitive_confirmed=True)
+        result = remove_memory(self.root, "demo", first["memory_id"], user_approved=True)
+        self.assertTrue(result["removed"])
+        remaining = search_memory(self.root, "demo")
+        self.assertEqual([entry["memory_id"] for entry in remaining], [second["memory_id"]])
+
+    def test_removing_unknown_memory_id_is_a_noop(self):
+        result = remove_memory(self.root, "demo", "mem-not-present", user_approved=True)
+        self.assertFalse(result["removed"])
+        self.assertFalse(memory_path(self.root, "demo").exists())
 
 class WorktreeManagerTests(unittest.TestCase):
     def setUp(self):
