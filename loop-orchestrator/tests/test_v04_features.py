@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -10,6 +11,18 @@ from pathlib import Path
 from scripts.orchestration_planner import recommend_skills, select_ready_tasks
 from scripts.project_memory import MemoryError, add_memory, remove_memory, search_memory, memory_path
 from scripts.worktree_manager import WorktreeError, add_worktree, inspect_worktrees, remove_worktree
+
+
+PACKAGE_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _run_cli(script: str, *args: object) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(PACKAGE_ROOT / "scripts" / script), *(str(arg) for arg in args)],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
 
 
 class SkillRoutingTests(unittest.TestCase):
@@ -41,6 +54,24 @@ class SkillRoutingTests(unittest.TestCase):
             recommend_skills(task, catalog, max_results=1.5)
         with self.assertRaisesRegex(ValueError, "positive integers"):
             recommend_skills(task, catalog, min_matches=True)
+
+    def test_route_skills_cli_reports_recommendations_without_loading(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            task = root / "task.json"
+            catalog = root / "catalog.json"
+            task.write_text(json.dumps({"title": "Python unit tests"}), encoding="utf-8")
+            catalog.write_text(json.dumps([{
+                "skill_id": "python-tests", "name": "Python Tests",
+                "available": True, "trigger_terms": ["python", "unit tests"],
+            }]), encoding="utf-8")
+            result = _run_cli("orchestration_planner.py", "route-skills", task, catalog)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual([item["skill_id"] for item in payload["recommendations"]], ["python-tests"])
+        self.assertFalse(payload["skills_loaded"])
+        self.assertFalse(payload["recommendations"][0]["auto_load"])
+
 
 class SchedulerTests(unittest.TestCase):
     def state(self):
@@ -99,6 +130,23 @@ class SchedulerTests(unittest.TestCase):
         state = self.state()
         self.assertEqual(select_ready_tasks(state), ["T-high"])
 
+
+    def test_schedule_cli_recommends_without_dispatching(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "state.json"
+            path.write_text(json.dumps({
+                "budget_profile": {"max_concurrent_read_workers": 1, "max_concurrent_write_workers": 1},
+                "workers": [], "write_freeze": None,
+                "tasks": [{
+                    "task_id": "T-cli", "status": "READY", "required_dependencies": [],
+                    "permission_class": "A0", "write_scope": [],
+                }],
+            }), encoding="utf-8")
+            result = _run_cli("orchestration_planner.py", "schedule", path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual(payload["selected_task_ids"], ["T-cli"])
+        self.assertFalse(payload["dispatch_performed"])
 
     def test_malformed_worker_record_fails_closed(self):
         state = self.state()
@@ -328,6 +376,30 @@ class ProjectMemoryTests(unittest.TestCase):
         self.assertFalse(result["removed"])
         self.assertFalse(memory_path(self.root, "demo").exists())
 
+    def test_memory_cli_add_search_and_remove_round_trip(self):
+        add = _run_cli(
+            "project_memory.py", "add", "--project-root", self.root,
+            "--project-id", "demo", "--content", "Project uses Python 3.13",
+            "--source-evidence-id", "E-CLI-1", "--expires-at", self.future,
+            "--user-approved", "--non-sensitive-confirmed",
+        )
+        self.assertEqual(add.returncode, 0, add.stderr)
+        memory_id = json.loads(add.stdout)["memory_id"]
+        search = _run_cli(
+            "project_memory.py", "search", "--project-root", self.root,
+            "--project-id", "demo", "--query", "Python 3.13",
+        )
+        self.assertEqual(search.returncode, 0, search.stderr)
+        self.assertEqual([x["memory_id"] for x in json.loads(search.stdout)["entries"]], [memory_id])
+        remove = _run_cli(
+            "project_memory.py", "remove", "--project-root", self.root,
+            "--project-id", "demo", "--memory-id", memory_id, "--user-approved",
+        )
+        self.assertEqual(remove.returncode, 0, remove.stderr)
+        self.assertTrue(json.loads(remove.stdout)["removed"])
+        self.assertEqual(search_memory(self.root, "demo"), [])
+
+
 class WorktreeManagerTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -348,6 +420,16 @@ class WorktreeManagerTests(unittest.TestCase):
         result = add_worktree(self.root, "run-1", "task-1")
         self.assertFalse(result["applied"])
         self.assertFalse(Path(result["path"]).exists())
+
+    def test_add_cli_is_dry_run_without_apply(self):
+        result = _run_cli(
+            "worktree_manager.py", "add", "--repo", self.root,
+            "--run-id", "run-cli", "--task-id", "task-cli",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertFalse(payload["applied"])
+        self.assertFalse(Path(payload["path"]).exists())
 
     def test_add_and_list_registered_worktree(self):
         result = add_worktree(self.root, "run-1", "task-1", apply=True)

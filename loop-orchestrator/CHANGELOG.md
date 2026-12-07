@@ -8,6 +8,7 @@
 - Added opt-in project-scoped memory in the Git common directory with mandatory user approval, non-sensitive confirmation, source evidence IDs, expiry, atomic writes and exclusive-create locking. Memory is plaintext and not synced.
 - Hardened scheduler input validation: malformed worker records and unknown task/worker states now fail closed instead of being silently ignored.
 - Bound managed-worktree removal to the exact expected `loop/<run-id>/<task-id>` branch; a clean but unrelated registered worktree at the same path is preserved.
+- Added CLI-level checks for scheduler recommendations, specialist-skill recommendations, worktree dry-run and project-memory add/search/removal.
 - Hardened project-memory parsing against duplicate JSON keys/IDs, malformed entries, mismatched project scopes and inconsistent timestamps.
 - Rejected broken symlink parents in managed memory/worktree paths and added regression tests proving the helpers fail closed.
 - Fixed dispatch batching so sequential tasks end the batch; consequential A2/A3 actions cannot be batched with other work or be marked parallel-eligible.

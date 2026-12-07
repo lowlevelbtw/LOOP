@@ -188,6 +188,15 @@
       "test_methods": [
         "WorktreeManagerTests.test_remove_refuses_unexpected_branch_at_managed_path"
       ]
+    },
+    {
+      "id": "M-031",
+      "test_methods": [
+        "SkillRoutingTests.test_route_skills_cli_reports_recommendations_without_loading",
+        "SchedulerTests.test_schedule_cli_recommends_without_dispatching",
+        "ProjectMemoryTests.test_memory_cli_add_search_and_remove_round_trip",
+        "WorktreeManagerTests.test_add_cli_is_dry_run_without_apply"
+      ]
     }
   ]
 }
