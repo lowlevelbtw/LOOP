@@ -151,6 +151,37 @@
         "ProjectMemoryTests.test_broken_symlink_memory_directory_is_rejected",
         "WorktreeManagerTests.test_broken_symlink_managed_directory_is_rejected"
       ]
+    },
+    {
+      "id": "M-026",
+      "test_methods": [
+        "SchedulerTests.test_sequential_task_stops_the_dispatch_batch",
+        "SchedulerTests.test_consequential_actions_cannot_be_parallel_eligible",
+        "SchedulerTests.test_consequential_action_waits_for_any_active_worker"
+      ]
+    },
+    {
+      "id": "M-027",
+      "test_methods": [
+        "SchedulerTests.test_scheduler_rejects_non_boolean_host_capabilities_and_non_integer_limits",
+        "SchedulerTests.test_unhashable_state_values_return_value_errors",
+        "SkillRoutingTests.test_skill_router_requires_integer_limits"
+      ]
+    },
+    {
+      "id": "M-028",
+      "test_methods": [
+        "ProjectMemoryTests.test_invalid_utf8_memory_is_rejected_and_preserved",
+        "ProjectMemoryTests.test_future_created_and_approved_timestamps_are_rejected"
+      ]
+    },
+    {
+      "id": "M-029",
+      "test_methods": [
+        "ProjectMemoryTests.test_memory_removal_requires_approval",
+        "ProjectMemoryTests.test_memory_removal_deletes_only_the_selected_entry",
+        "ProjectMemoryTests.test_removing_unknown_memory_id_is_a_noop"
+      ]
     }
   ]
 }

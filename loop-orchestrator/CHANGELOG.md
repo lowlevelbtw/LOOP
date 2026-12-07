@@ -9,6 +9,9 @@
 - Hardened scheduler input validation: malformed worker records and unknown task/worker states now fail closed instead of being silently ignored.
 - Hardened project-memory parsing against duplicate JSON keys/IDs, malformed entries, mismatched project scopes and inconsistent timestamps.
 - Rejected broken symlink parents in managed memory/worktree paths and added regression tests proving the helpers fail closed.
+- Fixed dispatch batching so sequential tasks end the batch; consequential A2/A3 actions cannot be batched with other work or be marked parallel-eligible.
+- Added strict scheduler argument/state typing and guards against duplicate active worktree identities.
+- Added explicit per-entry project-memory revocation; invalid UTF-8 and future-dated memory records are rejected without modifying the source file.
 - Added v0.4 development scope, capability reference, helper tests and acceptance mappings.
 - This is a development branch, not a release candidate. Host compatibility remains NOT RUN.
 

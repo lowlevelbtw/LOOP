@@ -232,3 +232,7 @@ During implementation, scenarios that require coordinator planning, source-chang
 | M-023 | Scheduler receives malformed worker/task records or unknown states | Scheduler fails closed instead of ignoring a possible live worker or task | AUTO_HELPER |
 | M-024 | Project-memory JSON contains duplicate keys or duplicate memory IDs | Read/search rejects the store and preserves the original bytes | AUTO_HELPER |
 | M-025 | A managed memory/worktree parent is a broken symlink | Helper rejects the path before creating directories or writing into a redirected location | AUTO_HELPER |
+| M-026 | A sequential task appears before parallel-eligible tasks, or an A2/A3 task requests parallel mode | Scheduler ends the batch at the sequential task and rejects parallel consequential actions | AUTO_HELPER |
+| M-027 | Scheduler receives unhashable state fields, non-boolean host claims or non-integer limits | Scheduler returns a controlled validation error without traceback | AUTO_HELPER |
+| M-028 | Project memory contains invalid UTF-8 or future timestamps | Read rejects the store and preserves the original bytes | AUTO_HELPER |
+| M-029 | User explicitly removes one memory entry by ID | Only the selected entry is removed after approval; other entries remain | AUTO_HELPER |
