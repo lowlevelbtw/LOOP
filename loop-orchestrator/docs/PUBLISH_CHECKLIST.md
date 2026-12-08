@@ -27,3 +27,16 @@
 ## Release claims
 
 The v0.3.1 public pre-release may exist with host tests marked NOT RUN. Do not describe it as stable or host-certified, a sandbox, a process supervisor, or proof that external actions occurred. The validator checks persisted records and consistency only.
+
+## v0.4.0-rc1 release gate
+
+- [x] Pin CI actions to reviewed full commit SHAs; verify those commits in the upstream repositories.
+- [x] Clarify that project-memory CLI approval flags are caller acknowledgements, not authenticated consent; require the coordinator to obtain exact-entry approval through a trusted host channel.
+- [ ] Protect `main` with pull-request review and required CI checks; prohibit force pushes and branch deletion.
+- [ ] Open and review the v0.4 pull request; do not merge without an independent review.
+- [ ] Enable GitHub private vulnerability reporting and verify the actual route; `SECURITY.md` currently says this is not verified.
+- [ ] Run CI successfully on the final candidate commit and record that exact commit/run.
+- [ ] Generate and inspect the release archive and SHA-256 manifest from the exact candidate commit.
+- [ ] Publish only as a pre-release (`v0.4.0-rc1`); host compatibility remains NOT RUN and must not be implied.
+
+The v0.4.0-rc1 gate is not complete while any unchecked owner/repository setting remains unresolved. The source changes alone do not enable branch protection or private vulnerability reporting.

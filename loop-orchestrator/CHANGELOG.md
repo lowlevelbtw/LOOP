@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0-dev — orchestration capability layer (development)
+
+- Added a deterministic, side-effect-free READY-task scheduler with priority, dependency, concurrency-budget, resource-lock and write-freeze checks. It recommends task IDs; it does not dispatch workers or mutate canonical state.
+- Added transparent specialist-skill recommendations from a host-discovered catalog. Recommendations include matched terms and never auto-load or invoke a skill.
+- Added a conservative Git worktree helper with dry-run defaults, generated task branches, Git-common-directory storage, dirty/ignored-file refusal on removal, no force operations, and branch preservation.
+- Added opt-in project-scoped memory in the Git common directory with mandatory user approval, non-sensitive confirmation, source evidence IDs, expiry, atomic writes and exclusive-create locking. Memory is plaintext and not synced.
+- Hardened scheduler input validation: malformed worker records and unknown task/worker states now fail closed instead of being silently ignored.
+- Bound managed-worktree removal to the exact expected `loop/<run-id>/<task-id>` branch; a clean but unrelated registered worktree at the same path is preserved.
+- Added CLI-level checks for scheduler recommendations, specialist-skill recommendations, worktree dry-run and project-memory add/search/removal.
+- Hardened project-memory parsing against duplicate JSON keys/IDs, malformed entries, mismatched project scopes and inconsistent timestamps.
+- Rejected broken symlink parents in managed memory/worktree paths and added regression tests proving the helpers fail closed.
+- Fixed dispatch batching so sequential tasks end the batch; consequential A2/A3 actions cannot be batched with other work or be marked parallel-eligible.
+- Added strict scheduler argument/state typing and guards against duplicate active worktree identities.
+- Added explicit per-entry project-memory revocation; invalid UTF-8 and future-dated memory records are rejected without modifying the source file.
+- Added v0.4 development scope, capability reference, helper tests and acceptance mappings.
+- This is a development branch, not a release candidate. Host compatibility remains NOT RUN.
+
+
 ## 0.3.1 — public pre-release
 
 - Enforced append-only edit-journal resume checks, immutable edit baselines, legal edit-status transitions, and evidence-backed resolution of CONFLICT/UNKNOWN edits; VERIFIED and ROLLED_BACK edits are terminal.
