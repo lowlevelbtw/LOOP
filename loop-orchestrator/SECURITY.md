@@ -6,7 +6,7 @@ This policy covers the LOOP skill instructions, schemas, validator, fixtures, an
 
 ## Reporting a vulnerability
 
-Do not disclose suspected exploitable vulnerabilities in a public issue. After the public repository is created, enable GitHub private vulnerability reporting and use that channel. Until it is enabled, contact the project owner through a private communication channel. Do not include live secrets or sensitive user data; provide a synthetic reproduction where possible.
+Do not disclose suspected exploitable vulnerabilities in a public issue. **GitHub private vulnerability reporting has not been verified as enabled for this repository.** The repository owner must enable it and verify the route before treating this policy as an operational disclosure channel. Until a working private route is confirmed, do not post exploit details publicly; contact the project owner only through a private channel that the owner has independently confirmed to you. Do not include live secrets or sensitive user data; provide a synthetic reproduction where possible.
 
 ## What to include
 

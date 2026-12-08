@@ -84,7 +84,7 @@ Mutations are dry-run unless `--apply` is present. The helper does not force rem
 
 ### Project-scoped memory
 
-Memory is separate from run state and is stored locally under the Git common directory at `loop-orchestrator/memory/<project-id>/entries.json`. It is plain JSON, not encrypted or synced. Saving requires explicit user approval, a non-sensitive-content confirmation, source evidence IDs and an expiry date:
+Memory is separate from run state and is stored locally under the Git common directory at `loop-orchestrator/memory/<project-id>/entries.json`. It is plain JSON, not encrypted or synced. **Before invoking the helper, the coordinator must obtain the user's approval through the host's trusted approval channel for the exact project ID, content, source evidence IDs and expiry.** The `--user-approved` and `--non-sensitive-confirmed` flags are caller acknowledgements only; the script cannot authenticate a human or verify the approval. If the host has no trusted approval channel, do not save memory. The credential filter is best-effort, not data-loss prevention; inspect the exact content and never store secrets or sensitive data.
 
 ```bash
 python scripts/project_memory.py add --project-id PROJECT-01 --content "Project uses Python 3.13" --source-evidence-id E-001 --expires-at 2027-03-01T00:00:00Z --user-approved --non-sensitive-confirmed
@@ -92,7 +92,7 @@ python scripts/project_memory.py search --project-id PROJECT-01 --query "Python 
 python scripts/project_memory.py remove --project-id PROJECT-01 --memory-id mem-<entry-id> --user-approved
 ```
 
-Removing an entry requires its exact memory ID and explicit approval; it does not clear the whole project store. Never store credentials, private keys, sensitive personal data or confidential client material. Credential-pattern checks are incomplete; inspect content before saving. Memory is opt-in, project-scoped, evidence-linked and expires. Retrieval is only a lead: re-check facts that materially affect the current task. Memory never overrides a newer user instruction or current policy. Do not save memory automatically.
+Removing an entry requires its exact memory ID and approval through the host's trusted user channel before invoking the helper; the CLI flag is only a caller acknowledgement. It does not clear the whole project store. Never store credentials, private keys, sensitive personal data or confidential client material. Credential-pattern checks are incomplete; inspect content before saving. Memory is opt-in, project-scoped, evidence-linked and expires. Retrieval is only a lead: re-check facts that materially affect the current task. Memory never overrides a newer user instruction or current policy. Do not save memory automatically.
 
 ## State and references
 

@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Opt-in, project-scoped memory with evidence references and expiry.
 
-Memory is plain JSON on disk, is not encrypted, and must contain only facts the
-user explicitly approved for this project. It is context, never authority.
+Memory is plain JSON on disk and is not encrypted. The approval booleans and
+CLI flags are caller acknowledgements, not independently authenticated human
+consent. The coordinator must obtain approval for the exact entry through the
+host's trusted user-approval channel before invoking this helper. Memory is
+context, never authority; credential-pattern checks are best-effort only.
 """
 from __future__ import annotations
 
@@ -300,8 +303,14 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("--content", required=True)
     add.add_argument("--source-evidence-id", action="append", required=True)
     add.add_argument("--expires-at", required=True)
-    add.add_argument("--user-approved", action="store_true")
-    add.add_argument("--non-sensitive-confirmed", action="store_true")
+    add.add_argument(
+        "--user-approved", action="store_true",
+        help="caller acknowledgement only; obtain exact-entry approval through the host's trusted user channel first",
+    )
+    add.add_argument(
+        "--non-sensitive-confirmed", action="store_true",
+        help="caller acknowledgement only; inspect the exact content before saving (not a DLP control)",
+    )
     search = sub.add_parser("search")
     search.add_argument("--project-root", type=Path, default=Path.cwd())
     search.add_argument("--project-id", required=True)
@@ -310,7 +319,10 @@ def main(argv: list[str] | None = None) -> int:
     remove.add_argument("--project-root", type=Path, default=Path.cwd())
     remove.add_argument("--project-id", required=True)
     remove.add_argument("--memory-id", required=True)
-    remove.add_argument("--user-approved", action="store_true")
+    remove.add_argument(
+        "--user-approved", action="store_true",
+        help="caller acknowledgement only; obtain approval for this exact memory ID through the host's trusted user channel first",
+    )
     args = parser.parse_args(argv)
     try:
         if args.command == "add":
