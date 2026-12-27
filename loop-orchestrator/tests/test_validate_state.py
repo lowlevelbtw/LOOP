@@ -95,9 +95,32 @@ class SchemaAndFixturesTests(unittest.TestCase):
         jsonschema.Draft202012Validator.check_schema(task_schema())
 
     def test_builtin_validator_rejects_invalid_date_time_without_optional_extras(self):
-        value = valid_state()
-        value["created_at"] = "yesterday"
-        self.assertTrue(any("date-time" in error for error in validator.validate_against_schema(value, schema())))
+        invalid_dates = (
+            "yesterday",
+            "2026-12-01T08:00:00+00:60",
+            "2026-12-01T08:00:00+01:60",
+            "2026-12-01T08:00:00-00:99",
+            "2026-12-01T08:00:00-01:60",
+            "2026-12-01T08:00:00+24:00",
+            "2026-12-01T08:00:00-24:00",
+        )
+        for date in invalid_dates:
+            with self.subTest(date=date):
+                value = valid_state()
+                value["created_at"] = date
+                self.assertTrue(any("date-time" in error for error in validator.validate_state(value, schema())))
+                result = load_fixture("valid_task_result.json")
+                result["actions_performed"][0]["started_at"] = date
+                self.assertTrue(any("date-time" in error for error in validator.validate_task_result(result, task_schema())))
+        for offset in ("Z", "+00:00", "-00:00", "+05:30", "-03:30", "+23:59", "-23:59"):
+            with self.subTest(offset=offset):
+                date = "2026-12-01T08:00:00.125" + offset
+                value = valid_state()
+                value["created_at"] = value["updated_at"] = date
+                self.assertEqual([], validator.validate_state(value, schema()))
+                result = load_fixture("valid_task_result.json")
+                result["actions_performed"][0]["started_at"] = date
+                self.assertEqual([], validator.validate_task_result(result, task_schema()))
 
     def test_schema_subset_parity_on_valid_and_invalid_samples(self):
         try:
@@ -111,17 +134,22 @@ class SchemaAndFixturesTests(unittest.TestCase):
         bad = valid_state()
         bad["run_status"] = "NOT_A_STATUS"
         samples.append(bad)
+        for date in (
+            "yesterday", "2026-12-01T08:00:00+00:60", "2026-12-01T08:00:00-01:99",
+            "2026-12-01T08:00:00+24:00",
+        ):
+            bad = valid_state()
+            bad["created_at"] = date
+            if has_datetime_checker:
+                samples.append(bad)
+            else:
+                # Preserve date-time validation without the optional format provider.
+                self.assertTrue(any("date-time" in e for e in validator.validate_against_schema(bad, schema())))
         if has_datetime_checker:
-            bad = valid_state()
-            bad["created_at"] = "yesterday"
-            samples.append(bad)
-        else:
-            # Keep the full validator's date-time guarantee even when the optional
-            # jsonschema format extra is absent; do not compare against a checker
-            # that silently treats unknown formats as annotations.
-            bad = valid_state()
-            bad["created_at"] = "yesterday"
-            self.assertTrue(any("date-time" in e for e in validator.validate_against_schema(bad, schema())))
+            for offset in ("+05:30", "-03:30", "+23:59", "-23:59"):
+                value = valid_state()
+                value["created_at"] = "2026-12-01T08:00:00" + offset
+                samples.append(value)
         for item in samples:
             with self.subTest(sample=item.get("run_status")):
                 expected = not list(js.iter_errors(item))

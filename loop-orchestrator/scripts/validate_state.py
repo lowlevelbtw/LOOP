@@ -221,7 +221,12 @@ def _valid_datetime(value: Any) -> bool:
         parsed = _dt.datetime.fromisoformat(candidate)
     except ValueError:
         return False
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})", value):
+    # fromisoformat normalizes overflowing timezone minutes (e.g. +01:60).
+    # Require the offset's written hour and minute components to be valid.
+    if not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+        value,
+    ):
         return False
     return parsed.tzinfo is not None and parsed.utcoffset() is not None
 
